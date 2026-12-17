@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "node src/build.cjs",
+    "review": "node review/walkthrough.cjs"
+  },
+  "devDependencies": {
+    "lucide": "0.577.0",
+    "playwright": "1.65.1"
+  }
+}

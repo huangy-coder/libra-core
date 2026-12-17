@@ -1,0 +1,18 @@
+ts	phase	decision	why	evidence	result
+2026-12-17T09:13:37Z	frame	保留现有收货和结算原型，用模板驱动新单	此前只能改阈值，不能调整步骤和页面	prototype/review/template.png; docs/system-overview.md	已确认原型范围
+2026-12-17T09:22:11Z	runtime	用同一份模板计算混凝土方量和钢筋重量	写死步骤无法承载新增检查，也无法保证重算规则一致	prototype/src/model.js; prototype/src/runtime.js	工作台按 V3 确认毛重、验收和皮重，得 8.00 m³。中途打开尚未装配的模板页报错，待整体验证
+2026-12-17T09:32:21Z	design	默认用流程图，在画布右上角保留紧凑清单	流程图横向区分告警与主流程，清单把分支放在节点下方	prototype/review/studio/flow.png; prototype/review/studio/compact.png	浏览器中已切换两种布局
+2026-12-17T09:32:21Z	edit	三个编辑器修改同一草稿，按项目保存可复用组件	检查控件与残料扣重需要在真实单据上同时生效	prototype/review/studio/flow-edited.png; prototype/review/studio/page.png; prototype/review/studio/chain.png	V4 已发布，V3 在途单未变化
+2026-12-17T09:32:21Z	verify	用 480 kg 示例扣重验证试算、审批与结算	确认试算和办单不能采用两种规则，超差不能直接结算	prototype/review/studio/trial.png; prototype/review/studio/approval.png; prototype/review/studio/bill.png; prototype/review/studio/v3.png; prototype/review/studio/steel.png	V4 7.80 m³，草稿 3315 元；V3 8.00 m³；钢筋 20.180 t
+2026-12-17T09:38:40Z	branch	条件分支可以引用前面表单的数字和选项	现场填写的自定义控件需能决定是否停下复核	prototype/review/studio/gate-preview.png; prototype/review/studio/gate-job.png; prototype/review/studio/project-alarm.png	坍落度 179 未命中，180 时等待陈璐，审批后进入卸货；城北项目设备告警只留证
+2026-12-17T09:41:47Z	integration	把跨编辑器演示写成可重放的页面操作	捕捉只在输入框失焦、刷新或从结算反查时出现的问题	prototype/review/studio-run.cjs; prototype/review/studio/replay.log	整套操作已在独立页面运行。浏览器未报告异常。
+2026-12-17T09:41:47Z	example	预置混凝土加检收货，打开 #inspection 即可试跑	评审时可以直接验证自定义字段驱动的分支，不必先搭一遍	prototype/review/studio/inspection.png; prototype/review/studio/mobile-flow.png	桌面画布和手机视图均已核对
+2026-12-17T09:43:37Z	boundary	通过预置模板实际建单复验未命中的分支	不只验证 180 命中时能拦截，还要确认 179 可以正常验收	prototype/review/studio/gate-179.png; prototype/review/studio/replay.log	179 未命中，180 命中。两个样例都在浏览器实际办单。
+2026-12-17T09:46:22Z	fix	整页脚本加入构建语法校验，称重图片放大改用 zoomCamera	早期拼接脚本里的 zoom 函数与画布缩放变量重名，页面不能加载	prototype/src/build.cjs; prototype/src/app.js; prototype/review/studio/replay.log	已重建并加载最终 HTML
+2026-12-17T09:46:22Z	fix	编辑名称时只更新对应的画布文字	早期失焦时重绘整页会移除新选中的审批人控件并抛出异常	prototype/src/studio.js; prototype/review/studio-run.cjs; prototype/review/studio/replay.log	重放改名、切换判断字段和选择审批人，页面未报错
+2026-12-17T09:46:22Z	review	读取基础作业以后再关闭新建弹窗	复核发现关闭弹窗会移除基础作业选框，已复现并补充新建模板路径	prototype/src/studio.js; prototype/review/studio/replay.log	钢筋质量加验 V1 从新建到办单通过
+2026-12-17T09:46:22Z	review	用钢筋样例复核选项条件，同时检查合格与不合格	首轮回放只测数字分支。扩展时脚本误用了混凝土默认审批人，已按钢筋模板改为陈璐	prototype/review/studio/option-preview.png; prototype/review/studio/option-job.png; prototype/review/studio/replay.log	合格试跑跳过复核，不合格试跑和实际演示单均触发陈璐审批
+2026-12-17T09:55:16Z	blank	改为只有声明过的节点才生效，收货样例改成可选参考	用户明确新建业务模板需要从零搭建，不使用基础收货流程	prototype/src/model.js; prototype/src/studio.js	进入设计和回放
+2026-12-17T10:11:40Z	blank-model	空模板只带名称、版本标识和空节点列表，示例单独列出	只改创建弹窗会让试跑和发布继续依赖收货；改为按实际节点校验输入	prototype/src/model.js; prototype/review/studio/blank-canvas.png	空表单和空组件任务均可起步，按需加入登记及计量
+2026-12-17T10:11:40Z	blank-runtime	工作台从用户首节点启动，非计量作业直接归档，结算只接受已完成且锁定确定量的单据	不允许隐式登记、过磅或形成结算候选。登记不得限制在第一步	prototype/review/studio/blank-trace.png; prototype/review/studio/blank-replay.log	巡检从零搭建并办结；已测单独审批、登记居中和认定后审批
+2026-12-17T10:12:12Z	blank-review	使用生成的 HTML 重放最小表单、巡检分支、钢筋计量与混凝土版本回归	判断从零开始是否真正贯穿试跑、发布、执行和归档，并防止收货回归	prototype/review/blank-run.cjs; prototype/review/studio-run.cjs; prototype/review/studio/blank-single-form.png	双回放通过，页面报错为空；单表单零组件可归档，混凝土 7.80 m³、钢筋 20.180 t；中途登记切模式和刷新保留输入

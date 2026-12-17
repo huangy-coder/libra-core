@@ -1,0 +1,417 @@
+{
+  "command": "check",
+  "diagnostics": [
+    {
+      "code": "allium.externalEntity.missingSourceHint",
+      "location": {
+        "col": 17,
+        "file": "spec/libra-receiving.allium",
+        "line": 11
+      },
+      "message": "External entity 'Operator' has no obvious governing specification import in this module.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 12
+      },
+      "message": "Field 'Operator.role' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 34
+      },
+      "message": "Field 'ReceiptOrder.lines' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 48
+      },
+      "message": "Field 'ReceiptLine.line_no' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 49
+      },
+      "message": "Field 'ReceiptLine.material_code' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 50
+      },
+      "message": "Field 'ReceiptLine.pricing_unit' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 51
+      },
+      "message": "Field 'ReceiptLine.delivered_qty' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 52
+      },
+      "message": "Field 'ReceiptLine.counted_qty' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 53
+      },
+      "message": "Field 'ReceiptLine.counted_weight' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 54
+      },
+      "message": "Field 'ReceiptLine.net_weight_kg' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 55
+      },
+      "message": "Field 'ReceiptLine.conversion_density' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 56
+      },
+      "message": "Field 'ReceiptLine.deducted_qty' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 58
+      },
+      "message": "Field 'ReceiptLine.amount' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.status.noExit",
+      "location": {
+        "col": 13,
+        "file": "spec/libra-receiving.allium",
+        "line": 64
+      },
+      "message": "Status 'pending' in entity 'StepProgress' has no observed transition to a different status.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 82
+      },
+      "message": "Field 'SourceEntitlement.source_id' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.status.unreachableValue",
+      "location": {
+        "col": 13,
+        "file": "spec/libra-receiving.allium",
+        "line": 85
+      },
+      "message": "Status 'unused' in entity 'SourceEntitlement' is never assigned by any rule ensures clause.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.status.noExit",
+      "location": {
+        "col": 22,
+        "file": "spec/libra-receiving.allium",
+        "line": 85
+      },
+      "message": "Status 'reserved' in entity 'SourceEntitlement' has no observed transition to a different status.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.status.unreachableValue",
+      "location": {
+        "col": 33,
+        "file": "spec/libra-receiving.allium",
+        "line": 85
+      },
+      "message": "Status 'consumed' in entity 'SourceEntitlement' is never assigned by any rule ensures clause.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.status.unreachableValue",
+      "location": {
+        "col": 44,
+        "file": "spec/libra-receiving.allium",
+        "line": 85
+      },
+      "message": "Status 'released' in entity 'SourceEntitlement' is never assigned by any rule ensures clause.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.status.unwitnessedTransition",
+      "location": {
+        "col": 9,
+        "file": "spec/libra-receiving.allium",
+        "line": 92
+      },
+      "message": "Declared transition 'reserved' → 'consumed' on entity 'SourceEntitlement' is not produced by any rule.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.status.unwitnessedTransition",
+      "location": {
+        "col": 9,
+        "file": "spec/libra-receiving.allium",
+        "line": 93
+      },
+      "message": "Declared transition 'reserved' → 'released' on entity 'SourceEntitlement' is not produced by any rule.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.status.unwitnessedTransition",
+      "location": {
+        "col": 9,
+        "file": "spec/libra-receiving.allium",
+        "line": 94
+      },
+      "message": "Declared transition 'reserved' → 'expired' on entity 'SourceEntitlement' is not produced by any rule.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.status.noExit",
+      "location": {
+        "col": 24,
+        "file": "spec/libra-receiving.allium",
+        "line": 104
+      },
+      "message": "Status 'pending' in entity 'ApprovalCase' has no observed transition to a different status.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.status.unreachableValue",
+      "location": {
+        "col": 24,
+        "file": "spec/libra-receiving.allium",
+        "line": 104
+      },
+      "message": "Status 'pending' in entity 'ApprovalCase' is never assigned by any rule ensures clause.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.status.unwitnessedTransition",
+      "location": {
+        "col": 9,
+        "file": "spec/libra-receiving.allium",
+        "line": 109
+      },
+      "message": "Declared transition 'creating' → 'pending' on entity 'ApprovalCase' is not produced by any rule.",
+      "severity": "warning"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 118
+      },
+      "message": "Field 'WeighingSession.session_id' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.field.unused",
+      "location": {
+        "col": 5,
+        "file": "spec/libra-receiving.allium",
+        "line": 119
+      },
+      "message": "Field 'WeighingSession.pound_room' is declared but not referenced elsewhere.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 143
+      },
+      "message": "Rule 'CreateReceiptOrder' listens for trigger 'CreateReceiptOrder' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 153
+      },
+      "message": "Rule 'CompleteNonFinalStep' listens for trigger 'CompleteReceiptStep' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 172
+      },
+      "message": "Rule 'CompleteFinalStepAndSubmit' listens for trigger 'CompleteReceiptStep' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 194
+      },
+      "message": "Rule 'TerminateReceiptOrder' listens for trigger 'TerminateReceiptOrder' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 202
+      },
+      "message": "Rule 'RecordEvidence' listens for trigger 'RecordEvidence' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 209
+      },
+      "message": "Rule 'ReserveSourceForOrder' listens for trigger 'ReserveSourceForOrder' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 243
+      },
+      "message": "Rule 'RequestExceptionApproval' listens for trigger 'RequestExceptionApproval' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 250
+      },
+      "message": "Rule 'DispatchApprovalToAuthority' listens for trigger 'DispatchApprovalToAuthority' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 256
+      },
+      "message": "Rule 'FailApprovalCreation' listens for trigger 'FailApprovalCreation' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 262
+      },
+      "message": "Rule 'ApproveApproval' listens for trigger 'ApprovalDecided' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 270
+      },
+      "message": "Rule 'RejectApproval' listens for trigger 'ApprovalDecided' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 289
+      },
+      "message": "Rule 'RecordWeighSnapshotBinding' listens for trigger 'BindWeighSnapshot' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 298
+      },
+      "message": "Rule 'VoidWeighSnapshotBinding' listens for trigger 'VoidWeighSnapshot' but no local surface provides or rule emits it.",
+      "severity": "info"
+    },
+    {
+      "code": "allium.rule.unreachableTrigger",
+      "location": {
+        "col": 11,
+        "file": "spec/libra-receiving.allium",
+        "line": 306
+      },
+      "message": "Rule 'RecordExceptionFinding' listens for trigger 'RecordExceptionFinding' but no local surface provides or rule emits it.",
+      "severity": "info"
+    }
+  ],
+  "findings": [],
+  "spec_file": "spec/libra-receiving.allium"
+}

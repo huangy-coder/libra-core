@@ -1,0 +1,338 @@
+-- allium: 3
+-- Libra 收货履约核心行为规格（distilled, evidence-backed）
+-- 范围：收货单创建、逐步验收、来源占用、数量确认、证据门禁、审批门禁、称重绑定与异常回退。
+-- 不包含：HTTP/页面/技术组件、OA 传输协议、设备驱动、历史 ETL、53 个业务类型的完整枚举表。
+-- 依据：docs/business-model/06-业务规则清单.md、05-业务用例与流程.md、08-领域模型设计.md 与源码证据索引。
+-- Mode: 核心业务的目标行为规格（distilled from source；把已确认的业务规则规范化表达，但不把代码缺陷当作合理业务规则）。
+-- Conformance: 部分规则（步骤顺序、证据门禁统一、来源到期/预留互斥）是建议的 TO-BE 收敛；源码现状见 06/09/11 与证据稿。
+-- 带 open question 的条目是仓库无法决定的判断。
+
+-- ── External parties / roles ─────────────────────────────────────
+external entity Operator {
+    role: site_operator | approver | reviewer | system
+}
+
+actor SiteOperator {
+    identified_by: Operator where role = site_operator
+}
+actor Approver {
+    identified_by: Operator where role = approver
+}
+
+-- ── Entities ───────────────────────────────────────────────────
+entity ReceiptOrder {
+    rec_no: String
+    project_code: String
+    business_type: String
+    actual_mode: weigh | mobile | converted_mobile
+    car_no: String
+    status: in_progress | submitted | terminated
+    step_plan: List<String>
+    next_step: String?
+    completed_at: Timestamp?
+    source: SourceEntitlement?
+    lines: Set<ReceiptLine> with order = this
+    steps: Set<StepProgress> with order = this
+    approvals: Set<ApprovalCase> with order = this
+    has_blocking_approval: approvals.any(a => a.type != independent_weigh and (a.status = creating or a.status = pending))
+
+    transitions status {
+        in_progress -> submitted
+        in_progress -> terminated
+        terminal: submitted, terminated
+    }
+}
+
+entity ReceiptLine {
+    order: ReceiptOrder
+    line_no: Integer
+    material_code: String
+    pricing_unit: String
+    delivered_qty: Decimal
+    counted_qty: Decimal
+    counted_weight: Decimal
+    net_weight_kg: Decimal?
+    conversion_density: Decimal
+    deducted_qty: Decimal
+    confirmed_qty: Decimal?
+    amount: Decimal?
+}
+
+entity StepProgress {
+    order: ReceiptOrder
+    step_code: String
+    status: pending | completed
+    first_completed_at: Timestamp?
+    evidence_required: Boolean
+
+    transitions status {
+        pending -> completed
+        terminal: completed
+    }
+}
+
+entity EvidenceSubmission {
+    order: ReceiptOrder
+    step_code: String
+    satisfied: Boolean
+    recorded_at: Timestamp
+}
+
+entity SourceEntitlement {
+    source_id: String
+    project_code: String
+    business_type: String
+    status: unused | reserved | consumed | released | expired
+    valid_until: Timestamp
+    reserved_for: ReceiptOrder?
+
+    transitions status {
+        unused -> reserved
+        unused -> expired
+        reserved -> consumed
+        reserved -> released
+        reserved -> expired
+        terminal: consumed, released, expired
+    }
+}
+
+entity ApprovalCase {
+    approval_id: String
+    order: ReceiptOrder
+    type: exception | outbound_pass | review | independent_weigh
+    detail_code: String?
+    status: creating | pending | approved | rejected | creation_failed
+    decision_applied: Boolean
+    decided_at: Timestamp?
+
+    transitions status {
+        creating -> pending
+        creating -> creation_failed
+        pending -> approved
+        pending -> rejected
+        terminal: approved, rejected, creation_failed
+    }
+}
+
+entity WeighingSession {
+    session_id: String
+    pound_room: String
+    state: off_scale | on_scale
+    current_weight_kg: Decimal
+    bound_order: ReceiptOrder?
+    bound_step_code: String?
+    is_bindable: state = on_scale and current_weight_kg >= config.min_valid_weight_kg and bound_order = null
+}
+
+entity ExceptionFinding {
+    order: ReceiptOrder
+    finding_code: String
+    observed_at: Timestamp
+}
+
+config {
+    min_valid_weight_kg: Decimal = 200
+    reweigh_window: Duration = 24.hours
+    auto_review_delay: Duration = 4.seconds
+    approval_retry_delay: Duration = 30.minutes
+    approval_retry_limit: Integer = 3
+}
+
+-- ── Rules ──────────────────────────────────────────────────────
+rule CreateReceiptOrder {
+    when: CreateReceiptOrder(project_code, business_type, car_no, step_plan)
+    requires: length(step_plan) > 0
+    ensures:
+        let order = ReceiptOrder.created(rec_no: new_receipt_no(project_code), project_code: project_code, business_type: business_type, actual_mode: mode_for(business_type), car_no: car_no, status: in_progress, step_plan: step_plan, next_step: first_step(step_plan), completed_at: null)
+        for step_code in step_plan:
+            StepProgress.created(order: order, step_code: step_code, status: pending, evidence_required: evidence_required_for(business_type, step_code))
+        ReceiptOrderCreated(order)
+}
+
+rule CompleteNonFinalStep {
+    when: CompleteReceiptStep(order, step_code)
+    let step = StepProgress{order: order, step_code: step_code}
+    requires: order.status = in_progress
+    requires: exists step
+    requires: step.status = pending
+    requires: order.next_step != null
+    requires: step.step_code = order.next_step
+    requires: not order.has_blocking_approval
+    requires: not step.evidence_required or exists EvidenceSubmission{order: order, step_code: step_code, satisfied: true}
+    requires: next_step_after(order.step_plan, step_code) != null
+    ensures: step.status = completed
+    ensures:
+        if step.first_completed_at = null:
+            step.first_completed_at = now
+    ensures: order.next_step = next_step_after(order.step_plan, step_code)
+    ensures: ReceiptStepCompleted(order, step_code)
+}
+
+rule CompleteFinalStepAndSubmit {
+    when: CompleteReceiptStep(order, step_code)
+    let step = StepProgress{order: order, step_code: step_code}
+    requires: order.status = in_progress
+    requires: exists step
+    requires: step.status = pending
+    requires: order.next_step != null
+    requires: step.step_code = order.next_step
+    requires: not order.has_blocking_approval
+    requires: not step.evidence_required or exists EvidenceSubmission{order: order, step_code: step_code, satisfied: true}
+    requires: next_step_after(order.step_plan, step_code) = null
+    ensures: step.status = completed
+    ensures:
+        if step.first_completed_at = null:
+            step.first_completed_at = now
+    ensures: order.next_step = null
+    ensures: order.status = submitted
+    ensures: order.completed_at = now
+    ensures: ReceiptStepCompleted(order, step_code)
+    ensures: ReceiptOrderSubmitted(order)
+}
+
+rule TerminateReceiptOrder {
+    when: TerminateReceiptOrder(order, reason)
+    requires: order.status = in_progress
+    ensures: order.status = terminated
+    ensures: order.completed_at = now
+    ensures: ReceiptOrderTerminated(order, reason)
+}
+
+rule RecordEvidence {
+    when: RecordEvidence(order, step_code, satisfied)
+    requires: order.status = in_progress
+    requires: exists StepProgress{order: order, step_code: step_code}
+    ensures: EvidenceSubmission.created(order: order, step_code: step_code, satisfied: satisfied, recorded_at: now)
+}
+
+rule ReserveSourceForOrder {
+    when: ReserveSourceForOrder(order, source)
+    requires: order.status = in_progress
+    requires: source.project_code = order.project_code
+    requires: source.status = unused
+    requires: source.valid_until > now
+    requires: order.source = null
+    ensures: source.status = reserved
+    ensures: source.reserved_for = order
+    ensures: order.source = source
+}
+
+rule ConsumeSourceOnSubmit {
+    when: order: ReceiptOrder.status transitions_to submitted
+    requires: order.source != null
+    requires: order.source.status = reserved
+    ensures: order.source.status = consumed
+    ensures: order.source.reserved_for = null
+}
+
+rule ReleaseSourceOnTermination {
+    when: ReceiptOrderTerminated(order, reason)
+    requires: order.source != null
+    requires: order.source.status = reserved
+    ensures: order.source.status = released
+    ensures: order.source.reserved_for = null
+}
+
+rule ExpireUnusedSource {
+    when: source: SourceEntitlement.valid_until < now
+    requires: source.status = unused
+    ensures: source.status = expired
+}
+
+rule RequestExceptionApproval {
+    when: RequestExceptionApproval(order, detail_code)
+    requires: order.status = in_progress
+    requires: not order.has_blocking_approval
+    ensures: ApprovalCase.created(approval_id: new_approval_id(order), order: order, type: exception, detail_code: detail_code, status: creating, decision_applied: false)
+}
+
+rule DispatchApprovalToAuthority {
+    when: DispatchApprovalToAuthority(approval)
+    requires: approval.status = creating
+    ensures: approval.status = pending
+}
+
+rule FailApprovalCreation {
+    when: FailApprovalCreation(approval, reason)
+    requires: approval.status = creating
+    ensures: approval.status = creation_failed
+}
+
+rule ApproveApproval {
+    when: ApprovalDecided(approval, approved)
+    requires: approval.status = pending
+    requires: approved
+    ensures: approval.status = approved
+    ensures: approval.decided_at = now
+}
+
+rule RejectApproval {
+    when: ApprovalDecided(approval, approved)
+    requires: approval.status = pending
+    requires: not approved
+    ensures: approval.status = rejected
+    ensures: approval.decided_at = now
+}
+
+rule ApplyWeighToMobileApproval {
+    when: approval: ApprovalCase.status transitions_to approved
+    requires: approval.type = exception
+    requires: approval.detail_code = "WEIGH2MOBILE"
+    requires: approval.decision_applied = false
+    requires: approval.order.status = in_progress
+    ensures: approval.decision_applied = true
+    ensures: approval.order.actual_mode = converted_mobile
+    ensures: approval.order.business_type = mobile_counterpart(approval.order.business_type)
+}
+
+rule RecordWeighSnapshotBinding {
+    when: BindWeighSnapshot(session, order, step_code)
+    requires: session.is_bindable
+    requires: order.status = in_progress
+    requires: exists StepProgress{order: order, step_code: step_code, status: pending}
+    ensures: session.bound_order = order
+    ensures: session.bound_step_code = step_code
+}
+
+rule VoidWeighSnapshotBinding {
+    when: VoidWeighSnapshot(session, order, step_code)
+    requires: session.bound_order = order
+    requires: session.bound_step_code = step_code
+    ensures: session.bound_order = null
+    ensures: session.bound_step_code = null
+}
+
+rule RecordExceptionFinding {
+    when: RecordExceptionFinding(order, finding_code)
+    requires: order.status = in_progress
+    ensures: ExceptionFinding.created(order: order, finding_code: finding_code, observed_at: now)
+}
+
+-- ── Invariants ─────────────────────────────────────────────────
+invariant SubmittedMeansComplete {
+    for order in ReceiptOrder where order.status = submitted:
+        order.completed_at != null
+        and order.steps.all(s => s.status = completed)
+}
+
+invariant ConfirmedQuantityIsNonNegative {
+    for line in ReceiptLine where line.confirmed_qty != null:
+        line.confirmed_qty >= 0
+}
+
+invariant NoDuplicatePendingSnapshotBinding {
+    for session in WeighingSession where session.bound_order != null:
+        session.state = on_scale
+        and session.current_weight_kg >= config.min_valid_weight_kg
+}
+
+-- ── Open questions (repo cannot decide) ────────────────────────
+open question "Should the server reject step submission when the submitted step is not the next configured step? The code accepts arbitrary existing step codes; the frontend enforces order."
+open question "Should CANCEL and source-less WEIGH2MOBILE bypass approval and delete immediately, or follow the exception workflow enum? The code contradicts the enum."
+open question "Which current thresholds and special-project overrides are authoritative in rec_process_config? No seed/DDL exists in the repository."
+open question "For the eight multi-use source types, is there a quantity or uses cap? Current code allows a USED source to be reused and applies no remaining-quantity limit."
+open question "Are blacklist / smart-vehicle / one-vehicle-multiple-receipts UN_PASS results meant to block the server or only inform the client? Current hand does not consume them."
+open question "Is the lower deviation pc intended to apply in GuiGe identity? Current code hard-codes it to zero."
+open question "What are the actual unit semantics of userCountWeigh/sendWeigh/confirmWeigh per business type? Some are tonnes or contract pricing quantities, not kilograms."
+open question "Should Dajua AI evidence affect order release? Current AI output has no recNo linkage and no order side effect."
+open question "What are the real DB defaults/unique indexes and tenant scoping for submitFlag, doneFlag, workflowStatus, recNo and active-car constraints?"
