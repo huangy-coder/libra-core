@@ -819,31 +819,54 @@ function createInitialTemplates(site) {
 
   const mixPages = {
     page_weigh_in: {
-      id: 'page_weigh_in', name: '进场称重作业页', pageKind: 'hybrid',
+      id: 'page_weigh_in', name: '进场称重工作台页', pageKind: 'hybrid',
+      workbench: {
+        showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+        showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+        layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true,
+        primaryLabel: '确认毛重并放行卸货'
+      },
       blocks: [
-        { uid: 'b_w1', source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: '地磅实时读数仪', width: 'full', props: { showCurve: true, stage: 'gross' } },
-        { uid: 'b_w2', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '进场双路监控抓拍', width: 'full', props: { showRear: true } }
+        { uid: 'b_w2', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '进场双路监控抓拍', width: 'full', props: { showRear: true } },
+        { uid: 'b_w1', source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: '地磅实时读数仪', width: 'full', props: { showCurve: true, stage: 'gross' } }
       ]
     },
     page_unload: {
-      id: 'page_unload', name: '卸货验收表单页', pageKind: 'hybrid',
+      id: 'page_unload', name: '卸货验收工作台页', pageKind: 'hybrid',
+      workbench: {
+        showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+        showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+        layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true,
+        primaryLabel: '确认卸空并回磅称皮'
+      },
       blocks: [
-        { uid: 'b_u1', source: 'amis', type: 'alert', label: '现场验收提示', level: 'info', text: '请核对搅拌站随车送货单、混凝土标号及浇筑部位，确认卸空后提交。', width: 'full' },
+        { uid: 'b_u1', source: 'amis', type: 'alert', label: '现场验收提示', level: 'info', text: '进场毛重已锁定，请核对搅拌站随车送货单、混凝土标号及施工部位，确认车厢卸空后提交。', width: 'full' },
         { uid: 'b_u2', source: 'amis', type: 'input-text', name: 'pourLocation', label: '实测浇筑部位', defaultValue: ORDERS.mix.note, required: true, placeholder: '输入具体轴线或楼层部位', width: 'half' },
-        { uid: 'b_u3', source: 'amis', type: 'select', name: 'pumpType', label: '卸料方式', defaultValue: '汽车泵送', options: ['汽车泵送', '地泵泵送', '塔吊料斗', '自卸直倒'], required: true, width: 'half' },
-        { uid: 'b_u4', source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已核对物资规格、送货单和卸货部位，车辆已卸空', required: true, defaultValue: false, width: 'full' },
-        { uid: 'b_u5', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '卸货现场实时画面', width: 'full', props: { showRear: true } }
+        { uid: 'b_u3', source: 'amis', type: 'select', name: 'pumpType', label: '现场卸料方式', defaultValue: '汽车泵送', options: ['汽车泵送', '地泵泵送', '塔吊卸车', '自卸入仓'], required: true, width: 'half' },
+        { uid: 'b_u4', source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已核验随车送货单、验收物料外观质量并确认车厢完全卸空', required: true, defaultValue: false, width: 'full' }
       ]
     },
     page_weigh_out: {
-      id: 'page_weigh_out', name: '出场称重作业页', pageKind: 'hybrid',
+      id: 'page_weigh_out', name: '出场称重工作台页', pageKind: 'hybrid',
+      workbench: {
+        showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+        showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+        layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true,
+        primaryLabel: '确认皮重并核算数量'
+      },
       blocks: [
-        { uid: 'b_o1', source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: '空车皮重读数仪', width: 'full', props: { showCurve: true, stage: 'tare' } },
-        { uid: 'b_o2', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '出场双路监控抓拍', width: 'full', props: { showRear: true } }
+        { uid: 'b_o2', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '出场双路监控抓拍', width: 'full', props: { showRear: true } },
+        { uid: 'b_o1', source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: '空车皮重读数仪', width: 'full', props: { showCurve: true, stage: 'tare' } }
       ]
     },
     page_qty_mix: {
-      id: 'page_qty_mix', name: '数量认定确认页', pageKind: 'hybrid',
+      id: 'page_qty_mix', name: '数量认定工作台页', pageKind: 'hybrid',
+      workbench: {
+        showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+        showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+        layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true,
+        primaryLabel: '锁定确定量并回写订单'
+      },
       blocks: [
         { uid: 'b_q1', source: 'plugin', type: 'plugin:calc-receipt', pluginId: 'libra-plugin-concrete-calc', label: '确定量计算依据卡', width: 'full', props: { showFormula: true } },
         { uid: 'b_q2', source: 'amis', type: 'textarea', name: 'qtyRemark', label: '数量认定备注（选填）', placeholder: '如有余料回退或特殊情况可在此补充留痕', required: false, width: 'full' }
@@ -1147,30 +1170,53 @@ function createInitialTemplates(site) {
     },
     pages: {
       page_weigh_in: {
-        id: 'page_weigh_in', name: '钢筋进场称重页', pageKind: 'hybrid',
+        id: 'page_weigh_in', name: '钢筋进场称重工作台页', pageKind: 'hybrid',
+        workbench: {
+          showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+          showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+          layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true,
+          primaryLabel: '确认毛重并放行卸货'
+        },
         blocks: [
-          { uid: 'sb_w1', source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: '地磅实时读数仪', width: 'full', props: { showCurve: true, stage: 'gross' } },
-          { uid: 'sb_w2', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '双路监控抓拍', width: 'full', props: { showRear: true } }
+          { uid: 'sb_w2', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '双路监控抓拍', width: 'full', props: { showRear: true } },
+          { uid: 'sb_w1', source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: '地磅实时读数仪', width: 'full', props: { showCurve: true, stage: 'gross' } }
         ]
       },
       page_unload_steel: {
         id: 'page_unload_steel', name: '钢筋卸货与吊牌验收页', pageKind: 'hybrid',
+        workbench: {
+          showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+          showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+          layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true,
+          primaryLabel: '确认吊牌与卸空并回磅'
+        },
         blocks: [
           { uid: 'sb_u1', source: 'amis', type: 'input-text', name: 'batchNo', label: '钢厂炉批号', defaultValue: 'SG-202612-8841', required: true, width: 'half' },
           { uid: 'sb_u2', source: 'amis', type: 'input-number', name: 'bundleCount', label: '实收捆数', defaultValue: 10, unit: '捆', required: true, width: 'half' },
-          { uid: 'sb_u3', source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已核对钢筋牌号 HRB400E、吊牌炉批号及质保书，车辆已卸空', required: true, defaultValue: false, width: 'full' },
-          { uid: 'sb_u4', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '卸货现场抓拍', width: 'full', props: { showRear: true } }
+          { uid: 'sb_u3', source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已核对钢筋牌号 HRB400E、吊牌炉批号及质保书，车辆已卸空', required: true, defaultValue: false, width: 'full' }
         ]
       },
       page_weigh_out: {
-        id: 'page_weigh_out', name: '钢筋出场称重页', pageKind: 'hybrid',
+        id: 'page_weigh_out', name: '钢筋出场称重工作台页', pageKind: 'hybrid',
+        workbench: {
+          showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+          showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+          layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true,
+          primaryLabel: '确认皮重并核算吨位'
+        },
         blocks: [
-          { uid: 'sb_o1', source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: '空车皮重读数仪', width: 'full', props: { showCurve: true, stage: 'tare' } },
-          { uid: 'sb_o2', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '出场双路抓拍', width: 'full', props: { showRear: true } }
+          { uid: 'sb_o2', source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '出场双路抓拍', width: 'full', props: { showRear: true } },
+          { uid: 'sb_o1', source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: '空车皮重读数仪', width: 'full', props: { showCurve: true, stage: 'tare' } }
         ]
       },
       page_qty_steel: {
-        id: 'page_qty_steel', name: '钢筋确定量认定页', pageKind: 'hybrid',
+        id: 'page_qty_steel', name: '钢筋确定量认定工作台页', pageKind: 'hybrid',
+        workbench: {
+          showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+          showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+          layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true,
+          primaryLabel: '锁定确定量并回写订单'
+        },
         blocks: [
           { uid: 'sb_q1', source: 'plugin', type: 'plugin:calc-receipt', pluginId: 'libra-plugin-concrete-calc', label: '钢筋确定量核算卡', width: 'full', props: { showFormula: true } }
         ]
@@ -1275,9 +1321,6 @@ function createInitialTemplates(site) {
     ]
   };
 
-  const out = { mix: mixTpl };
-  if (site.id === 0) out.inspection = inspTpl;
-  out.steel = steelTpl;
-  out.return = returnTpl;
+  const out = { mix: mixTpl, inspection: inspTpl, steel: steelTpl, return: returnTpl };
   return out;
 }

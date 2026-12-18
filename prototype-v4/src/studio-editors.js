@@ -1,18 +1,5 @@
 // Libra Prototype V3 - Unified Template Catalog, Flowable/LiteFlow/AMIS Studio & Plugin Center
 
-const AMIS_PALETTE = [
-  { type: 'input-text', label: '单行文本', icon: 'Type', def: { label: '文本字段', name: 'customText', placeholder: '请输入', width: 'half' } },
-  { type: 'input-number', label: '数字输入', icon: 'Hash', def: { label: '数值字段', name: 'slumpMm', unit: 'mm', placeholder: '请输入数值', defaultValue: '', required: true, width: 'half' } },
-  { type: 'select', label: '下拉选择', icon: 'ListFilter', def: { label: '检查结论', name: 'sampleResult', options: ['合格', '复检合格', '不合格'], defaultValue: '合格', width: 'half' } },
-  { type: 'radios', label: '单选框组', icon: 'CircleDot', def: { label: '是否发现隐患', name: 'hasHazard', options: ['否', '是'], defaultValue: '否', required: true, width: 'half' } },
-  { type: 'checkbox', label: '勾选确认', icon: 'SquareCheckBig', def: { label: '现场人员已核验确认', name: 'extraChecked', defaultValue: false, required: true, width: 'full' } },
-  { type: 'input-datetime', label: '日期时间', icon: 'CalendarDays', def: { label: '到场 / 作业时间', name: 'factoryTime', width: 'half' } },
-  { type: 'textarea', label: '多行文本', icon: 'AlignLeft', def: { label: '现场补充说明', name: 'extraNote', placeholder: '输入异常或补充记录', width: 'full' } },
-  { type: 'alert', label: '提示横幅', icon: 'Info', def: { label: '操作提醒', level: 'info', text: '本节点数据由服务端校验后写入审计记录。', width: 'full' } },
-  { type: 'table', label: '核验子表', icon: 'Rows3', def: { label: '随车核验清单', name: 'checkItems', width: 'full' } },
-  { type: 'divider', label: '分组标题', icon: 'Heading', def: { label: '扩展核验区', width: 'full' } }
-];
-
 const QUICK_BUSINESS_NODES = [
   { key: 'weigh_gross', label: '进场称重', icon: 'Gauge', tone: 'purple', capId: 'cap_weigh_gross', actionLabel: '确认毛重', desc: '毛重读数与抓拍' },
   { key: 'site_check', label: '现场检查', icon: 'ClipboardCheck', tone: 'teal', capId: 'cap_site_check', actionLabel: '提交检查', desc: '质量检查或坍落度' },
@@ -127,6 +114,15 @@ function openTemplateInStudio(key) {
 // =========================================================================
 // 0. TEMPLATE CATALOG PAGE (Project Templates vs Example Templates)
 // =========================================================================
+function renderTemplateProjectPicker() {
+  return `<label class="projSwitcher">
+    ${ico('HardHat', 14)}
+    <select aria-label="编排项目" onchange="switchActiveProject(this.value, { silent: true })">
+      ${renderProjectOptions(state.currentProjectId)}
+    </select>
+  </label>`;
+}
+
 function templatesCatalogPage() {
   const all = Object.values(state.templates);
   const projectTpls = all.filter(t => !t.isExample).reverse();
@@ -155,9 +151,11 @@ function templatesCatalogPage() {
     <span>自由组合 Flowable 流程节点、LiteFlow 组件链与 AMIS / 插件页面</span>
   </button>`;
 
+  const activePrj = typeof getActiveProject === 'function' ? getActiveProject() : SITE;
+  const policyLabel = activePrj.alarmPolicy === 'record' ? '默认告警策略：仅留证放行' : '默认告警策略：阻断审批';
   return intro('业务模板',
     btn('旧 53 类映射', 'openLegacyMap()', 'BookOpen') + confirmBtn('新建模板', "openNameTemplateModal('new')", 'Plus'),
-    tag(SITE.name, 'gray')) +
+    renderTemplateProjectPicker() + tag(policyLabel, activePrj.alarmPolicy === 'record' ? 'green' : 'orange')) +
     `<section class="card tableCard">
       <div class="cardTitle">${boxHead('项目模板', tag(projectTpls.length + ' 个', 'gray'))}</div>
       ${projectTpls.length ? renderRows(projectTpls) : blankCta}
@@ -306,7 +304,7 @@ function studioPage() {
   const topHead = `<div class="designHead row between">
     <div class="row editName">
       ${iconBtn('ArrowLeft', '返回业务模板', "go('templates')")}
-      <span class="sep"></span>
+      ${renderTemplateProjectPicker()}
       <h1><button type="button" onclick="openSwitchTemplateModal()">${h(tpl.name)} ${ico('ChevronDown', 16)}</button></h1>
       <span id="studioDraftBadge">${badgeHtml}</span>
       ${iconBtn('Pencil', '修改模板名称', `openNameTemplateModal('rename','${key}')`)}
@@ -395,10 +393,7 @@ function switchStudioTab(targetView) {
       return modal('页面设计', '<p>当前画布尚无作业节点。请先添加一个自定义表单或现场作业节点，再使用 amis-editor 设计页面。</p>',
         cancel() + confirmBtn('添加自定义表单并设计', "closeLayer();addFlowNode('form');createAndDrillPageForNode(state.selectedFlowNodeId)", 'Plus'));
     }
-    state.selectedPageId = pid;
-    state.selectedAmisBlockUid = null;
-    state.studioView = 'amis';
-    render();
+    drillToPage(pid);
   }
 }
 
@@ -411,7 +406,9 @@ function drillToChain(chainId) {
 }
 function drillToPage(pageId) {
   state.selectedPageId = pageId;
-  state.selectedAmisBlockUid = null;
+  resetAmisSelection();
+  const node = getStudioDraft().flow.nodes.find(n => n.pageId === pageId);
+  if (node) state.selectedFlowNodeId = node.id;
   state.studioView = 'amis';
   render();
 }
@@ -429,20 +426,38 @@ function createAndDrillChainForNode(nodeId) {
     toast('已新建空白组件链，请从左侧添加组件');
   }
 }
-function createAndDrillPageForNode(nodeId) {
-  let createdId = null;
-  mutateDraft(tpl => {
-    const n = tpl.flow.nodes.find(x => x.id === nodeId);
-    if (!n) return;
-    createdId = uid('page');
-    tpl.pages[createdId] = { id: createdId, name: `${n.label}页面`, pageKind: 'amis-form', blocks: [] };
-    n.pageId = createdId;
-  }, { redraw: false });
-  if (createdId) {
-    drillToPage(createdId);
-    toast('已新建空白页面，请从左侧添加表单或插件组件');
-  }
+function blankAmisPage(node, pageKind = 'hybrid') {
+  return {
+    id: uid('page'),
+    name: pageKind === 'amis-form' ? node.label : `${node.label}工作台页`,
+    pageKind,
+    regions: { ...CLEARED_AMIS_REGIONS },
+    workbench: {
+      showRibbon: false, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+      showQueueBtn: false, showDetailBtn: false, showStepBar: false, layout: 'single',
+      showDock: false, showExceptionBtn: true, showCaptureBtn: true,
+      primaryLabel: node.actionLabel || '确认提交'
+    },
+    blocks: [],
+    asideBlocks: []
+  };
 }
+
+function createAndDrillPageForNode(nodeId) {
+  const tpl = getStudioDraft();
+  const node = tpl.flow.nodes.find(n => n.id === nodeId);
+  if (!node) return;
+  // A custom form already owns its blank page when it is added to the flow.
+  if (tpl.pages[node.pageId]) return drillToPage(node.pageId);
+  const page = blankAmisPage(node);
+  mutateDraft(draft => {
+    draft.pages[page.id] = page;
+    node.pageId = page.id;
+  }, { redraw: false });
+  drillToPage(page.id);
+  toast('已新建空白页面，请从左侧组件库添加组件');
+}
+
 function resetTemplateDraft() {
   delete state.drafts[state.templateKey];
   state.undoMap[state.templateKey] = { undo: [], redo: [] };
@@ -676,7 +691,7 @@ function renderCompactFlowList(tpl, sel, isBlankFlow) {
         </div>
         <div class="row">
           ${n.chainId && tpl.chains[n.chainId] ? tag(tpl.chains[n.chainId].items.length + ' 组件', 'purple') : ''}
-          ${n.pageId && tpl.pages[n.pageId] ? tag((tpl.pages[n.pageId].blocks || []).length + ' 控件', 'green') : ''}
+          ${n.pageId && tpl.pages[n.pageId] ? tag(allAmisBlocks(tpl.pages[n.pageId]).length + ' 控件', 'green') : ''}
         </div>
       </button>
       ${branchChip}
@@ -766,9 +781,9 @@ function renderFlowNodeInspector(tpl, n) {
     </div>`;
     body += `<div class="bindCard">
       <div class="row between"><b>${ico('PanelsTopLeft', 14)} 交互页面 (AMIS)</b>${hasPage ? `<button type="button" class="btn link" onclick="drillToPage('${n.pageId}')">设计页面 →</button>` : ''}</div>
-      ${pagesList.length ? `<select onchange="updateFlowNode('${n.id}','pageId',this.value)"><option value="">-- 暂未绑定页面 --</option>${pagesList.map(p => `<option value="${p.id}" ${p.id === n.pageId ? 'selected' : ''}>${h(p.name)} (${(p.blocks || []).length} 组件)</option>`).join('')}</select>` : ''}
+      ${pagesList.length ? `<select onchange="updateFlowNode('${n.id}','pageId',this.value)"><option value="">-- 暂未绑定页面 --</option>${pagesList.map(p => `<option value="${p.id}" ${p.id === n.pageId ? 'selected' : ''}>${h(p.name)} (${allAmisBlocks(p).length} 组件)</option>`).join('')}</select>` : ''}
       ${hasPage
-        ? `<div class="subSmall" style="margin-top:6px">包含 ${(tpl.pages[n.pageId].blocks || []).length} 个表单 / 插件组件，支持 PC Web 与移动 H5。</div>`
+        ? `<div class="subSmall" style="margin-top:6px">包含 ${allAmisBlocks(tpl.pages[n.pageId]).length} 个表单 / 插件组件，支持 PC Web 与移动 H5。</div>`
         : `<button type="button" class="btn outlineBlue" style="margin-top:8px" onclick="createAndDrillPageForNode('${n.id}')">${ico('Plus', 14)} 新建页面并进入设计器</button>`}
     </div>`;
   } else if (n.type === 'gateway') {
@@ -965,9 +980,10 @@ function addFlowNode(kind) {
     const node = { id: createdId, type, label: '新节点', x: pos.x, y: pos.y };
 
     if (kind === 'form') {
-      const pid = uid('page');
-      tpl.pages[pid] = { id: pid, name: `自定义表单 ${taskCount}`, pageKind: 'amis-form', blocks: [] };
-      Object.assign(node, { label: `自定义表单 ${taskCount}`, capabilityId: 'cap_custom_form', chainId: '', pageId: pid, actionLabel: '提交记录' });
+      Object.assign(node, { label: `自定义表单 ${taskCount}`, capabilityId: 'cap_custom_form', chainId: '', actionLabel: '提交记录' });
+      const page = blankAmisPage(node, 'amis-form');
+      tpl.pages[page.id] = page;
+      node.pageId = page.id;
     } else if (kind === 'task') {
       Object.assign(node, { label: `现场作业节点 ${taskCount}`, capabilityId: '', chainId: '', pageId: '', actionLabel: '确认提交' });
     } else if (kind === 'approval') {
@@ -1650,293 +1666,6 @@ function runLiteFlowSandbox() {
 }
 
 // =========================================================================
-// 4. AMIS / AMIS-EDITOR PAGE DESIGNER (Hybrid AMIS + Plugin Widgets + My Controls + H5 + Two-way JSON)
-// =========================================================================
-function renderAmisEditor(tpl) {
-  const pageKeys = Object.keys(tpl.pages);
-  const pg = tpl.pages[state.selectedPageId] || tpl.pages[pageKeys[0]];
-  if (!pg) return '<div class="empty">请先在流程编排中选中作业节点并新建页面</div>';
-
-  const refNodes = tpl.flow.nodes.filter(n => n.pageId === pg.id);
-  const selBlock = (pg.blocks || []).find(b => b.uid === state.selectedAmisBlockUid) || pg.blocks?.[0] || null;
-  if (selBlock) state.selectedAmisBlockUid = selBlock.uid;
-
-  const q = (state.amisPaletteQuery || '').trim();
-  const amisChips = AMIS_PALETTE.filter(c => !q || c.label.includes(q));
-  const pluginWidgets = listInstalledWidgets().filter(w => !q || w.name.includes(q));
-  const savedFields = state.customFields.filter(f => !q || f.label.includes(q));
-
-  const previewCtx = {
-    orderKey: tpl.orderKey,
-    formValues: state.amisPreviewValues,
-    previewOnly: true,
-    showPluginOrigin: true
-  };
-
-  const canvasBlocksHtml = state.amisPreviewMode
-    ? `<div class="amisLivePreview">
-        ${renderAmisPageGrid(pg, previewCtx)}
-        <div class="row between" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)">
-          <span id="amisPreviewMsg" class="subSmall">实时交互预览模式，可测试输入与必填校验</span>
-          ${confirmBtn('校验表单', 'validateAmisPreview()', 'CircleCheck')}
-        </div>
-      </div>`
-    : `<div class="amisGrid editMode">${(pg.blocks || []).map((b, idx) => {
-        const isSel = selBlock && selBlock.uid === b.uid;
-        return `<div class="amisCell amisEditBlock ${b.width === 'half' ? 'half' : 'full'} ${isSel ? 'selected' : ''} ${b.source === 'plugin' ? 'isPlugin' : ''}" onclick="selectAmisBlock('${b.uid}')">
-          <div class="amisBlockBar row between">
-            <span class="bTypeTag ${b.source}">${b.source === 'plugin' ? ico('Plug', 11) + ' 插件专页' : 'AMIS · ' + b.type}${b.name ? ' · ' + h(b.name) : ''}</span>
-            <div class="miniActs">
-              <button type="button" title="切换半行/整行" onclick="event.stopPropagation();toggleAmisWidth('${b.uid}')">${b.width === 'half' ? '½' : '1'}</button>
-              <button type="button" title="上移" onclick="event.stopPropagation();moveAmisBlock('${b.uid}',-1)" ${idx === 0 ? 'disabled' : ''}>${ico('ArrowUp', 12)}</button>
-              <button type="button" title="下移" onclick="event.stopPropagation();moveAmisBlock('${b.uid}',1)" ${idx === pg.blocks.length - 1 ? 'disabled' : ''}>${ico('ArrowDown', 12)}</button>
-              <button type="button" title="复制" onclick="event.stopPropagation();duplicateAmisBlock('${b.uid}')">${ico('Copy', 12)}</button>
-              <button type="button" title="删除" onclick="event.stopPropagation();deleteAmisBlock('${b.uid}')">${ico('Trash2', 12)}</button>
-            </div>
-          </div>
-          <div class="amisBlockInner">${renderAmisFieldHtml(b, { ...previewCtx, showPluginOrigin: false })}</div>
-        </div>`;
-      }).join('') || '<div class="amisCell full"><div class="blankDropCard">空白页面画布 · 点击左侧「AMIS 标准组件」或「插件专用前端组件」从零搭建页面</div></div>'}</div>`;
-
-  return `<div class="studioPanes wideLib">
-    <aside class="studioLib">
-      <div class="libHead row between"><h3>控件与组件库</h3><button type="button" class="btn link" onclick="go('plugins')">扩展</button></div>
-      <label class="search libSearch">${ico('Search', 14)}<input value="${h(state.amisPaletteQuery)}" placeholder="搜索控件" oninput="state.amisPaletteQuery=this.value;render()"></label>
-      <div class="libScroll">
-        ${amisChips.length ? `<div class="libSec"><h4>AMIS 标准组件</h4><div class="amisPalGrid">${amisChips.map(c =>
-          `<button type="button" class="amisPalChip" onclick="addAmisBlock('${c.type}')">${ico(c.icon, 14)}<span>${h(c.label)}</span></button>`
-        ).join('')}</div></div>` : ''}
-        ${pluginWidgets.length ? `<div class="libSec"><h4>插件专用前端（硬件 / 实时）</h4>${pluginWidgets.map(w =>
-          `<button type="button" class="palBtn" onclick="addPluginWidgetBlock('${w.id}')"><span class="glyph ${w.official ? (w.tone || 'blue') : 'orange'} sm">${ico(w.icon, 15)}</span><div><b>${h(w.name)}</b><small>${h(w.previewBadge)}</small></div></button>`
-        ).join('')}</div>` : ''}
-        ${savedFields.length ? `<div class="libSec"><h4>我的控件（本项目复用）</h4>${savedFields.map(f =>
-          `<button type="button" class="palBtn" onclick="addSavedCustomField('${f.id}')"><span class="glyph purple sm">${ico('BookmarkPlus', 15)}</span><div><b>${h(f.label)}</b><small>${h(f.type)}</small></div></button>`
-        ).join('')}</div>` : ''}
-      </div>
-    </aside>
-
-    <section class="studioCanvas">
-      <div class="canvasToolbar row between">
-        <div class="row">
-          <label class="row inlinePicker">页面
-            <select onchange="drillToPage(this.value)">${pageKeys.map(pid => `<option value="${pid}" ${pid === pg.id ? 'selected' : ''}>${h(tpl.pages[pid].name)}</option>`).join('')}</select>
-          </label>
-          ${refNodes.length ? tag(refNodes[0].label, 'blue') : ''}
-        </div>
-        <div class="row">
-          ${seg([['pc', 'PC', "state.amisViewport='pc';render()", 'Monitor'], ['h5', 'H5', "state.amisViewport='h5';render()", 'Smartphone']], state.amisViewport)}
-          ${seg([[false, '设计', 'state.amisPreviewMode=false;render()', 'SquarePen'], [true, '预览', 'state.amisPreviewMode=true;render()', 'Eye']], state.amisPreviewMode)}
-        </div>
-      </div>
-      <div class="amisCanvasWrap">
-        <div class="amisDeviceFrame ${state.amisViewport}">
-          <div class="amisFrameHead row between">
-            <b>${h(pg.name)}</b>
-            <span class="subSmall">${state.amisViewport === 'h5' ? '移动 H5 · 390px' : 'PC Web'} · ${(pg.blocks || []).length} 个组件</span>
-          </div>
-          ${canvasBlocksHtml}
-        </div>
-      </div>
-    </section>
-
-    <aside class="studioInspector">
-      <div class="panelHead row between">
-        <div class="seg smallSeg">
-          <button type="button" class="btn ${state.amisRightTab === 'props' ? 'on' : ''}" onclick="state.amisRightTab='props';render()">属性配置</button>
-          <button type="button" class="btn ${state.amisRightTab === 'json' ? 'on' : ''}" onclick="state.amisRightTab='json';render()">AMIS JSON</button>
-        </div>
-      </div>
-      <div class="inspectorBody">
-        ${state.amisRightTab === 'json' ? renderAmisJsonInspector(pg) : renderAmisPropInspector(pg, selBlock)}
-      </div>
-    </aside>
-  </div>`;
-}
-
-function renderAmisPropInspector(pg, b) {
-  let head = field('页面标题', `<input value="${h(pg.name)}" oninput="updateAmisPageName(this.value)">`);
-  if (!b) return head + '<div class="empty">添加并点击画布中的组件以编辑属性</div>';
-  if (b.source === 'plugin') {
-    const wDef = getWidgetDef(b.type);
-    return head + '<div class="divider"></div>' +
-      pair('组件来源', tag(wDef?.official === false ? '非官方插件专用组件' : '官方插件专用组件', wDef?.official === false ? 'orange' : 'blue')) +
-      pair('插件包', `<code>${h(wDef ? wDef.jar : b.pluginId)}</code>`) +
-      field('组件标题', `<input value="${h(b.label)}" oninput="updateAmisBlock('${b.uid}','label',this.value,true)">`) +
-      (b.type === 'plugin:weigh-meter' ? field('采集阶段', `<select onchange="updateAmisBlockProp('${b.uid}','stage',this.value)"><option value="gross" ${b.props?.stage !== 'tare' ? 'selected' : ''}>进场毛重</option><option value="tare" ${b.props?.stage === 'tare' ? 'selected' : ''}>出场皮重</option></select>`) : '') +
-      (b.type === 'plugin:dual-camera' ? `<label class="amisCheck row"><input type="checkbox" ${b.props?.showRear !== false ? 'checked' : ''} onchange="updateAmisBlockProp('${b.uid}','showRear',this.checked)"><span>显示车尾第二路视频</span></label>` : '') +
-      (b.type === 'plugin:e-sign' ? field('签字人说明', `<input value="${h(b.props?.signerRole || '')}" oninput="updateAmisBlockProp('${b.uid}','signerRole',this.value)">`) : '') +
-      '<div class="softSmall">实时称重、双路视频、手写签名与计算核验卡由插件前端提供并嵌入平台统一外壳，保证硬件与复杂交互体验。</div>';
-  }
-  return head + '<div class="divider"></div>' +
-    field('字段标题', `<input value="${h(b.label || '')}" oninput="updateAmisBlock('${b.uid}','label',this.value,true)">`) +
-    (!['alert', 'divider'].includes(b.type) ? field('字段标识 (name)', `<input value="${h(b.name || '')}" oninput="updateAmisBlock('${b.uid}','name',this.value,true)">`) : '') +
-    field('布局宽度', `<select onchange="updateAmisBlock('${b.uid}','width',this.value)"><option value="full" ${b.width !== 'half' ? 'selected' : ''}>整行</option><option value="half" ${b.width === 'half' ? 'selected' : ''}>半行</option></select>`) +
-    (['input-text', 'input-number', 'textarea'].includes(b.type) ? field('占位提示', `<input value="${h(b.placeholder || '')}" oninput="updateAmisBlock('${b.uid}','placeholder',this.value,true)">`) : '') +
-    (b.type === 'input-number' ? field('数值单位', `<input value="${h(b.unit || '')}" oninput="updateAmisBlock('${b.uid}','unit',this.value,true)">`) : '') +
-    (['input-text', 'input-number', 'select', 'radios'].includes(b.type) ? field('默认值', `<input value="${h(b.defaultValue ?? '')}" oninput="updateAmisBlock('${b.uid}','defaultValue',this.value,true)">`) : '') +
-    (['select', 'radios'].includes(b.type) ? field('可选项（逗号分隔）', `<input value="${h((b.options || []).join('，'))}" onchange="updateAmisOptions('${b.uid}',this.value)">`) : '') +
-    (b.type === 'alert' ? field('提示内容', `<textarea oninput="updateAmisBlock('${b.uid}','text',this.value,true)">${h(b.text || '')}</textarea>`) +
-      field('提示级别', `<select onchange="updateAmisBlock('${b.uid}','level',this.value)"><option value="info" ${b.level === 'info' ? 'selected' : ''}>信息蓝</option><option value="warning" ${b.level === 'warning' ? 'selected' : ''}>警示橙</option><option value="success" ${b.level === 'success' ? 'selected' : ''}>通过绿</option></select>`) : '') +
-    (!['alert', 'divider', 'table'].includes(b.type) ? `<label class="amisCheck row"><input type="checkbox" ${b.required ? 'checked' : ''} onchange="updateAmisBlock('${b.uid}','required',this.checked)"><span>设为必填（服务端同步校验）</span></label>` : '') +
-    `<button type="button" class="btn outlineBlue" style="margin-top:10px" onclick="saveCurrentFieldToLibrary('${b.uid}')">${ico('BookmarkPlus', 15)} 存为我的控件</button>`;
-}
-
-function renderAmisJsonInspector(pg) {
-  return `<p class="subSmall">标准 AMIS JSON Schema（插件专用组件以 <code>type: "custom"</code> 声明嵌入）。</p>
-    <textarea id="amisJsonBox" class="codeTextarea">${h(JSON.stringify(toAmisJson(pg), null, 2))}</textarea>
-    <div class="row between" style="margin-top:10px">
-      ${btn('复制 JSON', 'copyText($("amisJsonBox").value)', 'ClipboardCopy', 'small')}
-      ${confirmBtn('校验并应用', 'applyAmisJson()', 'Check')}
-    </div>`;
-}
-
-function updateAmisPageName(val) {
-  mutateDraft(tpl => {
-    const pg = tpl.pages[state.selectedPageId];
-    if (pg) pg.name = val;
-  }, { redraw: false, coalesceKey: `pgname_${state.selectedPageId}` });
-}
-function selectAmisBlock(uidVal) { state.selectedAmisBlockUid = uidVal; render(); }
-function addAmisBlock(type, preset = null) {
-  const pal = AMIS_PALETTE.find(x => x.type === type);
-  if (!pal && !preset) return;
-  let addedLabel = '';
-  mutateDraft(tpl => {
-    const pg = tpl.pages[state.selectedPageId];
-    const nb = preset ? { ...clone(preset), uid: uid('b') } : { uid: uid('b'), source: 'amis', type, ...clone(pal.def) };
-    if (nb.name && pg.blocks.some(x => x.name === nb.name)) nb.name = nb.name + '_' + (pg.blocks.length + 1);
-    pg.blocks.push(nb);
-    state.selectedAmisBlockUid = nb.uid;
-    addedLabel = nb.label;
-  });
-  toast('已添加控件：' + addedLabel);
-}
-function addSavedCustomField(savedId) {
-  const f = state.customFields.find(x => x.id === savedId);
-  if (f) addAmisBlock(f.type, f);
-}
-function saveCurrentFieldToLibrary(uidVal) {
-  const pg = getStudioDraft().pages[state.selectedPageId];
-  const b = pg?.blocks.find(x => x.uid === uidVal);
-  if (!b || b.source === 'plugin') return;
-  if (state.customFields.some(x => x.label === b.label)) return toast('「我的控件」中已存在同名控件');
-  const copy = clone(b);
-  copy.id = uid('cf');
-  state.customFields.unshift(copy);
-  persistState();
-  render();
-  toast(`已保存「${b.label}」到我的控件`);
-}
-function addPluginWidgetBlock(widgetId) {
-  const w = getWidgetDef(widgetId);
-  if (!w) return;
-  mutateDraft(tpl => {
-    const pg = tpl.pages[state.selectedPageId];
-    const nb = { uid: uid('bw'), source: 'plugin', type: w.id, pluginId: w.pluginId, label: w.name, width: 'full', props: clone(w.defaultProps || {}) };
-    pg.blocks.push(nb);
-    pg.pageKind = 'hybrid';
-    state.selectedAmisBlockUid = nb.uid;
-  });
-  toast('已嵌入插件专用组件：' + w.name);
-}
-function moveAmisBlock(uidVal, delta) {
-  mutateDraft(tpl => {
-    const pg = tpl.pages[state.selectedPageId];
-    const idx = pg.blocks.findIndex(b => b.uid === uidVal);
-    const nxt = idx + delta;
-    if (idx < 0 || nxt < 0 || nxt >= pg.blocks.length) return;
-    const [m] = pg.blocks.splice(idx, 1);
-    pg.blocks.splice(nxt, 0, m);
-  });
-}
-function toggleAmisWidth(uidVal) {
-  mutateDraft(tpl => {
-    const b = tpl.pages[state.selectedPageId].blocks.find(x => x.uid === uidVal);
-    if (b) b.width = b.width === 'half' ? 'full' : 'half';
-  });
-}
-function duplicateAmisBlock(uidVal) {
-  mutateDraft(tpl => {
-    const pg = tpl.pages[state.selectedPageId];
-    const idx = pg.blocks.findIndex(b => b.uid === uidVal);
-    if (idx < 0) return;
-    const copy = clone(pg.blocks[idx]);
-    copy.uid = uid('b');
-    if (copy.name) copy.name += '_copy';
-    pg.blocks.splice(idx + 1, 0, copy);
-    state.selectedAmisBlockUid = copy.uid;
-  });
-}
-function deleteAmisBlock(uidVal) {
-  mutateDraft(tpl => {
-    const pg = tpl.pages[state.selectedPageId];
-    pg.blocks = pg.blocks.filter(b => b.uid !== uidVal);
-    state.selectedAmisBlockUid = pg.blocks[0]?.uid || null;
-  });
-}
-function updateAmisBlock(uidVal, fieldName, val, liveOnly = false) {
-  mutateDraft(tpl => {
-    const b = tpl.pages[state.selectedPageId].blocks.find(x => x.uid === uidVal);
-    if (b) b[fieldName] = val;
-  }, { redraw: !liveOnly, coalesceKey: liveOnly ? `ab_${uidVal}_${fieldName}` : null });
-  if (liveOnly) {
-    const b = getStudioDraft().pages[state.selectedPageId].blocks.find(x => x.uid === uidVal);
-    const cell = document.querySelector('.amisEditBlock.selected .amisBlockInner');
-    if (b && cell) cell.innerHTML = renderAmisFieldHtml(b, { orderKey: getStudioDraft().orderKey, formValues: state.amisPreviewValues, previewOnly: true, showPluginOrigin: false });
-  }
-}
-function updateAmisOptions(uidVal, raw) {
-  mutateDraft(tpl => {
-    const b = tpl.pages[state.selectedPageId].blocks.find(x => x.uid === uidVal);
-    if (b) b.options = raw.split(/[,，]/).map(s => s.trim()).filter(Boolean);
-  });
-}
-function updateAmisBlockProp(uidVal, key, val) {
-  mutateDraft(tpl => {
-    const b = tpl.pages[state.selectedPageId].blocks.find(x => x.uid === uidVal);
-    if (!b) return;
-    b.props = b.props || {};
-    b.props[key] = val;
-  });
-}
-function applyAmisJson() {
-  try {
-    const parsed = JSON.parse($('amisJsonBox').value);
-    mutateDraft(tpl => {
-      const pg = tpl.pages[state.selectedPageId];
-      if (parsed.title) pg.name = parsed.title;
-      const formBody = parsed.body?.[0]?.body;
-      if (Array.isArray(formBody)) {
-        pg.blocks = formBody.map(item => item.type === 'custom'
-          ? { uid: uid('bw'), source: 'plugin', type: item.id, pluginId: (item.plugin || '').split('@')[0], label: item.label || item.id, width: 'full', props: item.props || {} }
-          : { uid: uid('b'), source: 'amis', type: item.type || 'input-text', name: item.name, label: item.label || item.title || item.body || '字段', required: !!item.required, readOnly: !!item.readOnly, placeholder: item.placeholder, unit: item.suffix, defaultValue: item.value, options: item.options, level: item.level, text: item.body, width: item.columnClassName === 'col-sm-6' ? 'half' : 'full' }
-        );
-      }
-    });
-    toast('已校验并应用 AMIS JSON Schema');
-  } catch (err) {
-    toast('JSON 格式有误：' + err.message);
-  }
-}
-function validateAmisPreview() {
-  const pg = getStudioDraft().pages[state.selectedPageId];
-  const missing = [];
-  for (const b of pg?.blocks || []) {
-    if (b.source === 'amis' && b.required && b.name) {
-      const v = state.amisPreviewValues[b.name] !== undefined ? state.amisPreviewValues[b.name] : b.defaultValue;
-      if ((b.type === 'checkbox' && !v) || (b.type !== 'checkbox' && (v === '' || v === undefined || v === null))) {
-        missing.push(b.label);
-      }
-    }
-  }
-  const msg = $('amisPreviewMsg');
-  if (msg) {
-    msg.textContent = missing.length ? `请先填写必填项：${missing.join('、')}` : '表单校验通过，未提交业务数据。';
-    msg.style.color = missing.length ? '#c44632' : 'var(--green)';
-  }
-}
-
-// =========================================================================
 // 5. VALIDATION, INTERACTIVE TRIAL RUN & VERSION PUBLISH
 // =========================================================================
 function validateTemplateForPublish(tpl) {
@@ -2101,7 +1830,7 @@ function collectUsedPluginPins(tpl) {
     }
   }
   for (const pg of Object.values(tpl.pages || {})) {
-    for (const b of pg.blocks || []) {
+    for (const b of allAmisBlocks(pg)) {
       if (b.pluginId) { const p = getPlugin(b.pluginId); if (p) pins[p.id] = p.version; }
     }
   }
@@ -2122,8 +1851,9 @@ function openPublishModal() {
     return `${p ? p.name : pid} v${ver}${p?.official === false ? ' (非官方)' : ''}`;
   }).join('、') || '无外部插件依赖';
 
+  const activePrj = typeof getActiveProject === 'function' ? getActiveProject() : SITE;
   modal(`发布业务模板 · ${h(tpl.name)} V${nextV}`, `
-    ${pair('发布项目', SITE.name)}
+    ${pair('发布项目', h(activePrj.name) + (activePrj.code ? ` (${h(activePrj.code)})` : ''))}
     ${pair('版本变化', pub.version === 0 ? '首版 V1（发布后即可发起作业）' : `V${pub.version} → V${nextV}（旧版保留用于历史复算）`)}
     ${pair('模板组成', `${tpl.flow.nodes.length} 节点 · ${Object.keys(tpl.chains).length} 组件链 · ${Object.keys(tpl.pages).length} 页面`)}
     ${pair('锁定插件版本', pinText)}

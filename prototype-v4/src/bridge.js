@@ -103,16 +103,17 @@ function go(pageKey) {
   const t = $('toast');
   if (t) t.classList.remove('open');
   closeLayer();
-  if (['templates', 'studio', 'plugins', 'contracts', 'suppliers', 'materials', 'settlement', 'devices', 'members'].includes(pageKey)) {
+  if (['projects', 'templates', 'studio', 'plugins', 'contracts', 'suppliers', 'materials', 'settlement', 'gateways', 'devices', 'members'].includes(pageKey)) {
     state.screen = 'admin';
     state.role = 'admin';
-    state.adminTab = pageKey;
-    state.studioFull = false;
-  } else if (pageKey === 'work') {
-    state.screen = 'clerk';
-    state.role = 'clerk';
+    setAdminTab(pageKey);
+  } else {
+    if (pageKey === 'work') {
+      state.screen = 'clerk';
+      state.role = 'clerk';
+    }
+    render();
   }
-  render();
   window.scrollTo(0, 0);
 }
 
@@ -154,15 +155,48 @@ function renderQuotaBlock(orderKey) {
 }
 
 function updateAmisField(fieldName, val, previewOnly) {
-  state.amisPreviewValues[fieldName] = val;
-  if (fieldName === 'slumpMm') render();
+  const rec = !previewOnly && getReceiptById(state.activeReceiptId);
+  if (!previewOnly && !rec) return;
+  const values = previewOnly ? state.amisPreviewValues : (rec.formValues ||= {});
+  values[fieldName] = val;
+  const tpl = previewOnly ? null : getReceiptTemplate(rec);
+  const pg = previewOnly ? amisContext().pg : tpl.pages[getWorkbenchSteps(tpl)[rec.step]?.pageId];
+  const blocks = allAmisBlocks(pg, true);
+  const source = blocks.find(b => b.name === fieldName);
+  if (rec && ['pumpType', 'unloadChecked'].includes(fieldName)) rec[fieldName] = val;
+  notifyAmisEvent(source, 'change');
+  if (!amisEventEnabled(source, 'change', 'refresh')) return;
+  // Patch bound inputs in place so typing a multi-digit reading keeps its focus.
+  document.querySelectorAll('[data-amis-field]').forEach(input => {
+    if (input === document.activeElement) return;
+    const b = blocks.find(item => item.name === input.dataset.amisField);
+    if (!b || (b !== source && !b.binding)) return;
+    const next = amisFieldValue(b, values, pg);
+    if (b.type === 'checkbox') input.checked = !!next;
+    else if (['checkboxes','radios'].includes(b.type)) input.checked = [next].flat().map(String).includes(input.value);
+    else input.value = next;
+  });
+  if (fieldName === 'slumpMm') document.querySelectorAll('.slumpNum').forEach(el => {
+    el.innerHTML = `${h(val)} <small>mm</small>`;
+  });
+  if (fieldName === 'unloadChecked') render();
 }
 
 function signWidgetField(fieldName, previewOnly) {
   const sig = `${state.userName} / 司机王师傅 已签`;
-  state.amisPreviewValues[fieldName] = sig;
+  if (previewOnly) {
+    state.amisPreviewValues[fieldName] = sig;
+    render();
+    toast('预览画布已模拟手写签字存证');
+    return;
+  }
+  const rec = typeof getReceiptById === 'function' ? getReceiptById(state.activeReceiptId) : null;
+  if (!rec) return;
+  rec.formValues = rec.formValues || {};
+  rec.formValues[fieldName] = sig;
+  rec.logs.unshift({ t: clockNow(), text: `已完成现场电子手写签字存证（${sig}）` });
   render();
-  toast('预览画布已模拟手写签字存证');
+  toast('已完成现场电子签字并写入证据链');
 }
 
 function zoomCamera(camKey, isRear, at) {

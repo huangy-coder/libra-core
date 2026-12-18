@@ -1,33 +1,55 @@
-// Libra Architectural Metrology — Admin Console (Full 9-Module Governance + 3-Engine Studio)
+// Libra Architectural Metrology — Admin Console (10-Module Multi-Project Governance + Full Workbench 3-Engine Studio)
 
 const ADMIN_GROUPS = [
   {
-    label: '主数据与供货契约',
+    label: '项目与供货管理',
     items: [
-      { id: 'contracts', label: '供货合同', icon: 'FileCheck2', count: () => state.contracts.length },
-      { id: 'suppliers', label: '供应商管理', icon: 'Building2', count: () => state.suppliers.length },
-      { id: 'materials', label: '物料管理', icon: 'Box', count: () => state.materials.length }
+      { id: 'projects', label: '项目管理', icon: 'HardHat', count: state => state.projects.length },
+      { id: 'materials', label: '物料管理', icon: 'Box', count: state => state.materials.length },
+      { id: 'suppliers', label: '供应商管理', icon: 'Building2', count: state => state.suppliers.length },
+      { id: 'contracts', label: '供货合同', icon: 'FileCheck2', count: state => state.contracts.length },
+      { id: 'settlement', label: '供应侧结算', icon: 'ReceiptText', count: state => state.settlements.length }
     ]
   },
   {
     label: '平台编排',
     items: [
-      { id: 'templates', label: '业务模板', icon: 'Layers3', count: () => Object.keys(state.templates).length },
+      { id: 'templates', label: '业务模板', icon: 'Layers3', count: state => Object.keys(state.templates).length },
       { id: 'studio', label: '模板工作室', icon: 'Workflow', count: () => '3 引擎' },
       { id: 'plugins', label: '能力插件中心', icon: 'Blocks', count: () => listInstalledPlugins().length }
     ]
   },
   {
-    label: '结算、设施与权限',
+    label: '设施与权限',
     items: [
-      { id: 'settlement', label: '供应侧结算', icon: 'ReceiptText', count: () => state.settlements.length },
-      { id: 'devices', label: '设备管理', icon: 'MonitorCheck', count: () => state.devices.length },
-      { id: 'members', label: '成员授权', icon: 'Users', count: () => state.members.length }
+      { id: 'gateways', label: '网关管理', icon: 'RadioTower', count: state => state.gateways.length },
+      { id: 'members', label: '成员授权', icon: 'Users', count: state => state.members.length }
     ]
   }
 ];
 
+function renderProjectOptions(selectedId) {
+  return state.projects.map(p => `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${h(p.name)}</option>`).join('');
+}
+
+function renderLedgerProjectFilter() {
+  return `<label class="projSwitcher">
+    ${ico('HardHat', 14)}
+    <select aria-label="按工程项目筛选" onchange="setAdminProjectScope(this.value)">
+      <option value="all" ${state.adminProjectScope === 'all' ? 'selected' : ''}>全部项目</option>
+      ${renderProjectOptions(state.adminProjectScope)}
+    </select>
+  </label>`;
+}
+
+function getCompanySummary() {
+  // Count shared keys once across projects without merging any project's edits into Studio.
+  const templates = Object.assign({}, ...Object.values(state.projectWorkspaces).map(ws => ws.templates));
+  return { ...state, templates };
+}
+
 function renderAdmin() {
+  const company = getCompanySummary();
   const flatItems = ADMIN_GROUPS.flatMap(g => g.items);
   const current = flatItems.find(i => i.id === state.adminTab) || flatItems[0];
   const isStudio = state.adminTab === 'studio';
@@ -51,7 +73,7 @@ function renderAdmin() {
               ${g.items.map(item => `
                 <button type="button" class="railBtn ${state.adminTab === item.id ? 'on' : ''}" onclick="setAdminTab('${item.id}')">
                   <span class="railBtnLeft">${ico(item.icon, 15)}<span>${item.label}</span></span>
-                  <span class="railCount">${item.count()}</span>
+                  <span class="railCount">${item.count(company)}</span>
                 </button>`).join('')}
             </div>
           </div>`).join('')}
@@ -70,56 +92,172 @@ function renderAdmin() {
     <div class="adminWorkspace">
       <header class="adminTop">
         <div class="barLeft">
-          <strong style="font-size:15px">${h(current.label)}</strong>
+          <strong>${h(current.label)}</strong>
           <span class="barDivider"></span>
-          <span class="barMeta">${h(state.project)}</span>
+          <span class="barMeta">东澜建设集团</span>
         </div>
         <div class="barRight">
-          <span class="tag sage"><i class="liveDot"></i>Rust 称重网关在线</span>
           <span class="barMeta">${h(state.userName)}</span>
+          <span class="tag cobalt">${state.userSysRole === '管理员' ? '公司管理员' : h(state.userSysRole)}</span>
         </div>
       </header>
 
-      <main class="adminContent ${isStudio ? 'studioFluid' : ''} ${isStudioRoute ? 'studioRoot' : ''} stageIn">${renderAdminModule()}</main>
+      <main class="adminContent ${isStudio ? 'studioFluid' : ''} ${isStudioRoute ? 'studioRoot' : ''} stageIn">${renderAdminModule(company)}</main>
     </div>
   </div>`;
 }
 
-function renderAdminModule() {
+function renderAdminModule(company) {
   switch (state.adminTab) {
+    case 'projects': return renderAdminProjects();
     case 'contracts': return renderAdminContracts();
     case 'suppliers': return renderAdminSuppliers();
-    case 'materials': return renderAdminMaterials();
+    case 'materials': return renderAdminMaterials(company);
     case 'templates': return templatesCatalogPage();
     case 'studio': return studioPage();
     case 'plugins': return pluginCenterPage();
     case 'settlement': return renderAdminSettlement();
-    case 'devices': return renderAdminDevices();
+    case 'gateways': return renderAdminGateways();
     case 'members': return renderAdminMembers();
     default: return renderAdminContracts();
   }
 }
 
-// 1. Supply Contracts
-function renderAdminContracts() {
+// 0. Projects Management (Multi-Project Master Data, Geofence, Gateway, Alarm Policy & Isolation)
+function renderAdminProjects() {
   const q = state.adminSearch.trim().toLowerCase();
-  const rows = state.contracts.filter(c => {
+  const rows = state.projects.filter(p => {
+    if (state.projectStatusFilter !== 'all' && p.status !== state.projectStatusFilter) return false;
+    if (!q) return true;
+    return (p.code + p.name + p.region + p.address + p.manager + p.station).toLowerCase().includes(q);
+  });
+
+  const activeCount = state.projects.filter(p => p.status === 'active').length;
+  const pilotCount = state.projects.filter(p => p.status === 'pilot').length;
+  const totalStations = state.devices.filter(d => d.type === '称重仪表' && d.status === '在线').length;
+  const totalActiveCars = state.receipts.filter(r => !isReceiptDone(r)).length;
+
+  return `
+    <div class="pageHead">
+      <div>
+        <h1>项目管理</h1>
+        <p>单客户集团实例下多项目独立治理。维护项目编码、电子围栏、主磅房与默认告警策略；供货合同、要货订单、业务模板与结算均按项目隔离运行。</p>
+      </div>
+      <button type="button" class="btn primary" onclick="openAddProjectModal()">${ico('Plus', 15)}新建工程项目</button>
+    </div>
+
+    <div class="ledgerMetrics">
+      <div class="ledgerMetric"><span>集团纳入项目总数</span><strong>${state.projects.length}<small>个</small></strong></div>
+      <div class="ledgerMetric"><span>在建运行项目</span><strong>${activeCount}<small>个</small></strong></div>
+      <div class="ledgerMetric"><span>试点联调项目</span><strong>${pilotCount}<small>个</small></strong></div>
+      <div class="ledgerMetric"><span>在线地磅 / 在场车辆</span><strong>${totalStations}<small>座 / ${totalActiveCars} 辆</small></strong></div>
+    </div>
+
+    <div class="toolbarRow">
+      <div class="filterPills">
+        <button type="button" class="${state.projectStatusFilter === 'all' ? 'on' : ''}" onclick="setProjectStatusFilter('all')">全部 (${state.projects.length})</button>
+        <button type="button" class="${state.projectStatusFilter === 'active' ? 'on' : ''}" onclick="setProjectStatusFilter('active')">在建运行 (${activeCount})</button>
+        <button type="button" class="${state.projectStatusFilter === 'pilot' ? 'on' : ''}" onclick="setProjectStatusFilter('pilot')">试点联调 (${pilotCount})</button>
+        <button type="button" class="${state.projectStatusFilter === 'archived' ? 'on' : ''}" onclick="setProjectStatusFilter('archived')">已归档 (${state.projects.filter(p => p.status === 'archived').length})</button>
+      </div>
+      <label class="searchBox">
+        ${ico('Search', 14)}
+        <input value="${h(state.adminSearch)}" oninput="setAdminSearch(this.value)" placeholder="搜索项目编码、名称、区域或负责人">
+      </label>
+    </div>
+
+    <div class="tableShell">
+      <table class="ledgerTable">
+        <thead>
+          <tr>
+            <th>项目编码与名称</th>
+            <th>负责人与围栏</th>
+            <th>主磅房与告警策略</th>
+            <th>项目台账与编排模板</th>
+            <th>上线状态</th>
+            <th>快捷操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(p => {
+            const ctrs = getProjectContracts(p.id);
+            const ords = getProjectOrders(p.id);
+            const activeCars = getActiveReceipts(p.id);
+            const gws = getProjectGateways(p.id);
+            const devs = getProjectDevices(p.id);
+            const membersCount = getProjectMemberCount(p.id);
+            const tplCount = getProjectTemplateCount(p.id);
+            const customTplCount = getProjectCustomTemplateCount(p.id);
+            const stMeta = PROJECT_STATUS_META[p.status] || { label: p.status, tag: '' };
+
+            return `<tr>
+              <td>
+                <div class="mono nowrap" style="color:var(--cobalt);font-weight:600">${h(p.code)}</div>
+                <div class="cellPrimary" style="margin-top:2px">${h(p.name)}</div>
+                <div class="cellSub">${ico('MapPin', 11)} ${h(p.address)}</div>
+              </td>
+              <td>
+                <div class="nowrap">负责人：<b>${h(p.manager)}</b><span style="color:var(--muted);margin-left:6px">审批 ${h(p.approver)}</span></div>
+                <div class="cellSub">围栏半径 ${p.radiusM}m · ${h(p.region)}</div>
+              </td>
+              <td>
+                <div class="cellPrimary nowrap">${h(p.station)}</div>
+                <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap">
+                  <span class="tag ${p.alarmPolicy === 'record' ? 'sage' : 'brass'}">${p.alarmPolicy === 'record' ? '告警仅留证放行' : '告警阻断转审批'}</span>
+                  <span class="cellSub mono">${h(p.gatewayId)} (Rust)</span>
+                </div>
+              </td>
+              <td class="nowrap">
+                <div class="projStatChips">
+                  <span><b>${ctrs.length}</b> 合同</span>
+                  <span><b>${ords.length}</b> 订单</span>
+                  <span><b>${activeCars.length}</b> 在场车</span>
+                  <span><b>${tplCount}</b> 模板</span>
+                </div>
+                <div class="cellSub">${gws.length} 网关 · ${devs.length} 设备 · ${membersCount} 成员${customTplCount > 0 ? ` · ${customTplCount} 专属模板` : ''}</div>
+              </td>
+              <td class="nowrap">
+                <span class="tag ${stMeta.tag}">${stMeta.label}</span>
+                <div class="cellSub">上线 ${h(p.onlineDate)}</div>
+              </td>
+              <td class="nowrap">
+                <div class="projActGrid">
+                  <button type="button" class="cellLink" onclick="enterProjectContext('${p.id}', 'contracts')">合同台账</button>
+                  <button type="button" class="cellLink" onclick="enterProjectContext('${p.id}', 'templates')">配模板</button>
+                  <button type="button" class="cellLink" onclick="enterProjectContext('${p.id}', 'clerk')">物料员端</button>
+                  <button type="button" class="cellLink" style="color:var(--inkSub)" onclick="openEditProjectModal('${p.id}')">配置</button>
+                </div>
+              </td>
+            </tr>`;
+          }).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:32px">没有匹配的工程项目</td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+// 1. Supply Contracts (Project-Scoped!)
+function renderAdminContracts() {
+  const scope = state.adminProjectScope;
+  const scopedContracts = getProjectContracts(scope);
+  const q = state.adminSearch.trim().toLowerCase();
+  const rows = scopedContracts.filter(c => {
     if (!q) return true;
     const sup = getSupplier(c.supplierId);
     const mat = getMaterial(c.materialId);
-    return (c.id + c.name + sup.name + mat.name).toLowerCase().includes(q);
+    const prj = getProject(c.projectId);
+    return (c.id + c.name + sup.name + mat.name + prj.name).toLowerCase().includes(q);
   });
 
-  const activeCount = state.contracts.filter(c => c.status === 'active').length;
-  const totalValue = state.contracts.reduce((acc, c) => acc + c.totalQuota * c.unitPrice, 0);
-  const usedValue = state.contracts.reduce((acc, c) => acc + c.usedQuota * c.unitPrice, 0);
-  const linkedOrders = state.orders.length;
+  const activeCount = scopedContracts.filter(c => c.status === 'active').length;
+  const totalValue = scopedContracts.reduce((acc, c) => acc + c.totalQuota * c.unitPrice, 0);
+  const usedValue = scopedContracts.reduce((acc, c) => acc + c.usedQuota * c.unitPrice, 0);
+  const linkedOrders = getProjectOrders(scope).length;
 
   return `
     <div class="pageHead">
       <div>
         <h1>供货合同</h1>
-        <p>管控供应商、物料单价、总控量与容差约定。生效合同直接作为物料员端创建要货订单的额度来源。</p>
+        <p>按工程项目管控供应商、物料单价、总控量与容差约定。生效合同直接作为所属项目物料员端创建要货订单的额度来源。</p>
       </div>
       <button type="button" class="btn primary" onclick="openAddContractModal()">${ico('Plus', 15)}登记供货合同</button>
     </div>
@@ -131,12 +269,13 @@ function renderAdminContracts() {
       <div class="ledgerMetric"><span>下游关联要货订单</span><strong>${linkedOrders}<small>笔</small></strong></div>
     </div>
 
-    <div class="toolbarRow">
-      <div style="font-size:13px;color:var(--muted)">物料员每完成一车过磅锁量，此处合同已履约量将实时递增。</div>
+    <div class="toolbarRow ledgerFilters">
+      ${renderLedgerProjectFilter()}
       <label class="searchBox">
         ${ico('Search', 14)}
-        <input value="${h(state.adminSearch)}" oninput="setAdminSearch(this.value)" placeholder="搜索合同编号、名称、供应商或物料">
+        <input value="${h(state.adminSearch)}" oninput="setAdminSearch(this.value)" placeholder="搜索合同编号、项目、供应商或物料">
       </label>
+      <span class="barMeta">共 ${rows.length} 份合同</span>
     </div>
 
     <div class="tableShell">
@@ -144,9 +283,10 @@ function renderAdminContracts() {
         <thead>
           <tr>
             <th>合同编号与名称</th>
+            <th>归属项目</th>
             <th>签约供应商</th>
             <th>约定物料与单价</th>
-            <th style="min-width:210px">合同履约进度</th>
+            <th style="min-width:205px">合同履约进度</th>
             <th>容差与效期</th>
             <th>状态</th>
             <th>操作</th>
@@ -154,6 +294,7 @@ function renderAdminContracts() {
         </thead>
         <tbody>
           ${rows.map(c => {
+            const prj = getProject(c.projectId);
             const sup = getSupplier(c.supplierId);
             const mat = getMaterial(c.materialId);
             const rem = getContractRemaining(c);
@@ -163,6 +304,10 @@ function renderAdminContracts() {
                 <div class="mono" style="color:var(--cobalt);font-weight:600">${c.id}</div>
                 <div class="cellPrimary">${h(c.name)}</div>
                 <div class="cellSub">${h(c.pricingRule)}</div>
+              </td>
+              <td class="nowrap">
+                <button type="button" class="tag" onclick="setAdminProjectScope('${prj.id}')" title="筛选该项目的合同">${h(prj.shortName)}</button>
+                <div class="cellSub mono">${h(prj.code)}</div>
               </td>
               <td>
                 <div class="cellPrimary nowrap">${h(sup.shortName)}</div>
@@ -191,13 +336,13 @@ function renderAdminContracts() {
                 <button type="button" class="cellLink" onclick="toggleContractStatus('${c.id}')">${c.status === 'active' ? '暂停下单' : '恢复履约'}</button>
               </td>
             </tr>`;
-          }).join('')}
+          }).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:32px">没有符合筛选条件的供货合同</td></tr>`}
         </tbody>
       </table>
     </div>`;
 }
 
-// 2. Suppliers
+// 2. Suppliers (Company-wide registry, shows cross-project service coverage)
 function renderAdminSuppliers() {
   const q = state.adminSearch.trim().toLowerCase();
   const rows = state.suppliers.filter(s => {
@@ -213,7 +358,7 @@ function renderAdminSuppliers() {
     <div class="pageHead">
       <div>
         <h1>供应商管理</h1>
-        <p>管理供应侧准入档案、信用资质与历史过磅偏差率。冻结状态的供应商将无法签订新供货合同。</p>
+        <p>集团统一管理供应侧准入档案、信用资质与历史过磅偏差率，准入后可供全部在建项目签订供货合同。</p>
       </div>
       <button type="button" class="btn primary" onclick="openAddSupplierModal()">${ico('Plus', 15)}新增准入供应商</button>
     </div>
@@ -226,7 +371,7 @@ function renderAdminSuppliers() {
     </div>
 
     <div class="toolbarRow">
-      <div style="font-size:13px;color:var(--muted)">按近 90 天实测过磅净重与随车送货单差额自动统计偏差率。</div>
+      <div style="font-size:13px;color:var(--muted)">按近 90 天全部项目实测过磅净重与随车送货单差额自动统计偏差率。</div>
       <label class="searchBox">
         ${ico('Search', 14)}
         <input value="${h(state.adminSearch)}" oninput="setAdminSearch(this.value)" placeholder="搜索供应商名称、信用代码或联系人">
@@ -240,7 +385,7 @@ function renderAdminSuppliers() {
             <th>供应商名称与信用代码</th>
             <th>主营供货品类</th>
             <th>商务联系人</th>
-            <th>关联合同</th>
+            <th>服务项目与合同</th>
             <th>历史称重偏差</th>
             <th>合作评级</th>
             <th>状态</th>
@@ -250,6 +395,7 @@ function renderAdminSuppliers() {
         <tbody>
           ${rows.map(s => {
             const ctrCount = getSupplierContractCount(s.id);
+            const prjCount = getSupplierProjectCount(s.id);
             return `<tr>
               <td>
                 <div class="cellPrimary">${h(s.name)}</div>
@@ -260,7 +406,10 @@ function renderAdminSuppliers() {
                 <div>${h(s.contact)}</div>
                 <div class="cellSub">${h(s.phone)}</div>
               </td>
-              <td class="nowrap"><strong class="num" style="font-size:16px">${ctrCount}</strong> 份</td>
+              <td class="nowrap">
+                <div><strong class="num" style="font-size:15px">${prjCount}</strong> 个项目</div>
+                <div class="cellSub">${ctrCount} 份供货合同</div>
+              </td>
               <td class="nowrap"><span class="num" style="font-weight:600;color:${s.deviationRate > 1.8 ? 'var(--rust)' : 'var(--ink)'}">±${s.deviationRate.toFixed(2)}%</span></td>
               <td class="nowrap"><span class="tag ${s.rating === 'A 级' ? 'cobalt' : s.rating === 'B 级' ? '' : 'brass'}">${h(s.rating)}</span></td>
               <td class="nowrap"><span class="tag ${s.status === 'active' ? 'sage' : 'rust'}">${s.status === 'active' ? '正常合作' : '已冻结'}</span></td>
@@ -274,36 +423,36 @@ function renderAdminSuppliers() {
     </div>`;
 }
 
-// 3. Materials (Bound live to Studio templates!)
-function renderAdminMaterials() {
+// 3. Company-wide materials and default template bindings
+function renderAdminMaterials(company = getCompanySummary()) {
   const q = state.adminSearch.trim().toLowerCase();
-  const rows = state.materials.filter(m => {
+  const rows = company.materials.filter(m => {
     if (!q) return true;
     return (m.code + m.name + m.category + m.spec).toLowerCase().includes(q);
   });
 
-  const activeMats = state.materials.filter(m => m.status === 'active').length;
-  const categories = new Set(state.materials.map(m => m.category)).size;
-  const tplCount = Object.keys(state.templates).length;
+  const activeMats = company.materials.filter(m => m.status === 'active').length;
+  const categories = new Set(company.materials.map(m => m.category)).size;
+  const tplCount = Object.keys(company.templates).length;
 
   return `
     <div class="pageHead">
       <div>
         <h1>物料管理</h1>
-        <p>统一定义物料编码、计价单位、容重换算系数、默认容差与绑定的平台编排模板，点击模板可直接进入工作室编辑。</p>
+        <p>集团统一维护物料编码、计价单位、默认容重与计量容差。各项目可在模板工作室配置收货流程与工作台页面。</p>
       </div>
       <button type="button" class="btn primary" onclick="openAddMaterialModal()">${ico('Plus', 15)}新增物料</button>
     </div>
 
     <div class="ledgerMetrics">
-      <div class="ledgerMetric"><span>主数据物料总数</span><strong>${state.materials.length}<small>种</small></strong></div>
+      <div class="ledgerMetric"><span>主数据物料总数</span><strong>${company.materials.length}<small>种</small></strong></div>
       <div class="ledgerMetric"><span>启用中物料</span><strong>${activeMats}<small>种</small></strong></div>
       <div class="ledgerMetric"><span>涵盖物料品类</span><strong>${categories}<small>类</small></strong></div>
-      <div class="ledgerMetric"><span>已编排业务模板</span><strong>${tplCount}<small>套</small></strong></div>
+      <div class="ledgerMetric"><span>平台已编排模板</span><strong>${tplCount}<small>套</small></strong></div>
     </div>
 
     <div class="toolbarRow">
-      <div style="font-size:13px;color:var(--muted)">过磅收货台按此处维护的容重或换算系数执行实时数量核算，模板版本与工作室实时同步。</div>
+      <span class="barMeta">点击物料的默认模板，可进入模板工作室编排。</span>
       <label class="searchBox">
         ${ico('Search', 14)}
         <input value="${h(state.adminSearch)}" oninput="setAdminSearch(this.value)" placeholder="搜索物料编码、名称或规格">
@@ -319,7 +468,7 @@ function renderAdminMaterials() {
             <th>计价单位</th>
             <th>计量换算规则</th>
             <th>默认容差</th>
-            <th>绑定编排模板（点击编排）</th>
+            <th>默认绑定编排模板（点击编排）</th>
             <th>状态</th>
             <th>操作</th>
           </tr>
@@ -343,7 +492,7 @@ function renderAdminMaterials() {
               </td>
               <td class="num nowrap" style="font-weight:600">±${m.tolerancePct}%</td>
               <td class="nowrap">
-                <button type="button" class="tag cobalt" style="cursor:pointer" onclick="openTemplateInStudio('${tpl.key}')" title="在模板工作室中打开">
+                <button type="button" class="tag cobalt" onclick="openTemplateInStudio('${tpl.key}')" title="在模板工作室中打开">
                   ${ico('Workflow', 12)}${h(tpl.name)} V${tpl.version}
                 </button>
               </td>
@@ -358,33 +507,40 @@ function renderAdminMaterials() {
     </div>`;
 }
 
-// 4. Supply-Side Settlement
+// 4. Supply-Side Settlement (Project-Scoped!)
 function renderAdminSettlement() {
-  const totalAmount = state.settlements.reduce((sum, b) => sum + b.lockedQty * b.unitPrice + b.adjust, 0);
-  const totalAdjust = state.settlements.reduce((sum, b) => sum + b.adjust, 0);
-  const approved = state.settlements.filter(b => b.status === '已审核').length;
+  const scope = state.adminProjectScope;
+  const bills = getProjectSettlements(scope);
+  const totalAmount = bills.reduce((sum, b) => sum + b.lockedQty * b.unitPrice + b.adjust, 0);
+  const totalAdjust = bills.reduce((sum, b) => sum + b.adjust, 0);
+  const approved = bills.filter(b => b.status === '已审核').length;
 
   return `
     <div class="pageHead">
       <div>
         <h1>供应侧结算</h1>
-        <p>结算草稿直接汇总物料员端锁定的确定量与合同单价。确定量只读不可篡改，仅允许记录带审批原因的商务调整。</p>
+        <p>按项目、供应商与合同汇总物料员端锁定的确定量。确定量只读不可篡改，仅允许记录带审批原因的商务调整。</p>
       </div>
-      <span class="tag cobalt">2026 年 12 月结算周期</span>
     </div>
 
     <div class="ledgerMetrics">
-      <div class="ledgerMetric"><span>本期结算单总数</span><strong>${state.settlements.length}<small>份</small></strong></div>
+      <div class="ledgerMetric"><span>本期结算单总数</span><strong>${bills.length}<small>份</small></strong></div>
       <div class="ledgerMetric"><span>本期应付总额</span><strong>${fmt(totalAmount / 10000, 2)}<small>万元</small></strong></div>
       <div class="ledgerMetric"><span>累计商务调减</span><strong>${fmtMoney(totalAdjust)}</strong></div>
       <div class="ledgerMetric"><span>已完成审核</span><strong>${approved}<small>份</small></strong></div>
     </div>
 
+    <div class="toolbarRow">
+      ${renderLedgerProjectFilter()}
+      <span class="barMeta">2026 年 12 月结算周期</span>
+    </div>
+
     <div class="tableShell">
-      <table class="ledgerTable">
+      <table class="ledgerTable settlementTable">
         <thead>
           <tr>
             <th>结算单号与合同</th>
+            <th>归属项目</th>
             <th>供应商与物料</th>
             <th>锁定确定量（只读）</th>
             <th>合同单价</th>
@@ -395,7 +551,8 @@ function renderAdminSettlement() {
           </tr>
         </thead>
         <tbody>
-          ${state.settlements.map(b => {
+          ${bills.map(b => {
+            const prj = getProject(b.projectId);
             const sup = getSupplier(b.supplierId);
             const mat = getMaterial(b.materialId);
             const amount = b.lockedQty * b.unitPrice + b.adjust;
@@ -403,6 +560,9 @@ function renderAdminSettlement() {
               <td class="nowrap">
                 <div class="mono" style="color:var(--cobalt);font-weight:600">${b.id}</div>
                 <div class="cellSub">合同 ${b.contractId}，归集 ${b.receiptCount} 车</div>
+              </td>
+              <td class="nowrap">
+                <button type="button" class="tag" onclick="setAdminProjectScope('${prj.id}')" title="筛选该项目的结算单">${h(prj.shortName)}</button>
               </td>
               <td class="nowrap">
                 <div class="cellPrimary">${h(sup.shortName)}</div>
@@ -427,46 +587,119 @@ function renderAdminSettlement() {
                   </div>` : `<span style="font-size:12.5px;color:var(--muted)">已归档</span>`}
               </td>
             </tr>`;
-          }).join('')}
+          }).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:32px">没有符合筛选条件的结算单</td></tr>`}
         </tbody>
       </table>
     </div>`;
 }
 
-// 5. Devices
-function renderAdminDevices() {
-  return `
-    <div class="pageHead">
-      <div>
-        <h1>设备管理</h1>
-        <p>实时观测东门 1 号磅房地磅仪表、车牌相机、双路监控、执法记录仪与 Rust 边缘称重网关运行状态。</p>
+// 5. Project gateways and their mounted devices
+function renderGatewayDevices(gw, devices) {
+  if (!devices.length) return '<p class="gwEmpty">尚未挂载设备，可使用上方「挂载设备」接入现场设备。</p>';
+  return `<table class="ledgerTable gwDeviceTable" aria-label="${h(gw.name)}下挂设备">
+    <thead>
+      <tr>
+        <th>设备编号与名称</th><th>设备类型</th><th>接入协议与地址</th><th>状态</th><th>最新观测数据</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${devices.map(d => `<tr data-device-id="${d.id}">
+        <td><div class="mono">${h(d.id)}</div><div class="cellPrimary">${h(d.name)}</div></td>
+        <td data-label="设备类型">${h(d.type)}</td>
+        <td data-label="接入协议与地址"><span class="gwProtocol">${h(d.protocol)}</span> <span class="mono">${h(d.endpoint)}</span></td>
+        <td data-label="状态"><span class="tag ${d.status === '在线' ? 'sage' : d.status === '离线' ? 'rust' : 'brass'}">${h(d.status)}</span></td>
+        <td data-label="最新观测数据">${h(d.detail)}</td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+function renderGatewayCard({ gw, devices }) {
+  const project = getProject(gw.projectId);
+  const expanded = !state.collapsedGatewayIds[gw.id];
+  const status = GATEWAY_STATUS_META[gw.status];
+  return `<article class="gwCard" id="card-${gw.id}" data-gateway-id="${gw.id}">
+    <header class="gwHead">
+      <div class="gwCardTop">
+        <div class="gwIdentity">
+          <span class="gwCode mono">${ico('RadioTower', 17)}${h(gw.id)}</span>
+          <h2>${h(gw.name)}</h2>
+          <span class="tag" title="${h(project.name)}">${h(project.shortName)}</span>
+          <span class="tag ${status.tag}"><i class="liveDot"></i>${status.label}</span>
+        </div>
+        <div class="gwActions">
+          <button type="button" class="btn sm" onclick="pingSingleGateway('${gw.id}')">${ico('Activity', 14)}心跳自检</button>
+          <button type="button" class="btn sm" onclick="openAddDeviceModal('${gw.id}')">${ico('Plus', 14)}挂载设备</button>
+          <button type="button" class="btn sm ghost gwToggle" id="toggle-${gw.id}" aria-expanded="${expanded}" aria-controls="devices-${gw.id}" onclick="toggleGatewayExpand('${gw.id}')">
+            ${expanded ? '收起' : '展开'}设备 (${devices.length})${ico('ChevronDown', 14)}
+          </button>
+        </div>
       </div>
-      <button type="button" class="btn primary" onclick="pingDevices()">${ico('RefreshCw', 14)}执行全链路自检</button>
+      <dl class="gwTelemetry">
+        <div><dt>地址</dt><dd class="mono" title="${h(gw.tlsMode)}">${h(gw.host)} ${ico('ShieldCheck', 13)}</dd></div>
+        <div><dt>心跳延迟</dt><dd>${gw.status === 'offline' ? '—' : gw.latencyMs + 'ms'}</dd></div>
+        <div><dt>连续在线</dt><dd>${gw.uptimeDays} 天</dd></div>
+        <div><dt>离线队列</dt><dd>${gw.offlineQueue} 条</dd></div>
+        <div><dt>版本</dt><dd class="mono">${h(gw.version)}</dd></div>
+        <div><dt>最近心跳</dt><dd>${h(gw.lastHeartbeat)}</dd></div>
+      </dl>
+    </header>
+    <div id="devices-${gw.id}" ${expanded ? '' : 'hidden'}>${expanded ? renderGatewayDevices(gw, devices) : ''}</div>
+  </article>`;
+}
+
+function renderAdminGateways() {
+  const gateways = getProjectGateways(state.adminProjectScope);
+  const devices = getProjectDevices(state.adminProjectScope);
+  const connected = gateways.filter(gw => gw.status === 'online' || gw.status === 'pilot').length;
+  const onlineDevices = devices.filter(d => d.status === '在线').length;
+  const onlineRate = devices.length ? (onlineDevices / devices.length * 100).toFixed(1) + '%' : '—';
+  const matches = status => status === 'all' ? gateways : gateways.filter(gw => gw.status === status);
+  const visible = matches(state.gatewayStatusFilter).map(gw => ({ gw, devices: getGatewayDevices(gw.id) }));
+  const visibleDeviceCount = visible.reduce((sum, card) => sum + card.devices.length, 0);
+  const filters = { all: { label: '全部' }, ...GATEWAY_STATUS_META };
+
+  return `
+    <div class="pageHead gwPageHead">
+      <div>
+        <h1>网关管理</h1>
+        <p>从集团视角统筹各工程项目 Rust 边缘称重网关的连接状态、心跳延迟与离线队列，以及各网关下挂载地磅、车牌相机、双路监控与执法终端的运行状态。</p>
+      </div>
+      <div class="gwActions">
+        <button type="button" class="btn" onclick="openAddGatewayModal()">${ico('Plus', 15)}注册网关</button>
+        <button type="button" class="btn" onclick="openAddDeviceModal()">${ico('Plus', 15)}挂载设备</button>
+        <button type="button" class="btn primary" onclick="pingAllGateways()">${ico('Activity', 15)}全网心跳巡检</button>
+      </div>
     </div>
 
-    <div class="grid2">
-      ${state.devices.map(d => `
-        <div class="panelBox" style="display:flex;flex-direction:column;gap:8px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-            <strong>${h(d.name)}</strong>
-            <span class="tag sage"><i class="liveDot"></i>${h(d.status)}</span>
-          </div>
-          <div style="display:flex;gap:12px;font-size:12.5px;color:var(--muted)">
-            <span>${h(d.type)}</span>
-            <span class="mono">${h(d.endpoint)}</span>
-          </div>
-          <div style="font-size:13px;color:var(--inkSub);padding-top:8px;border-top:1px solid var(--ruleSoft)">${h(d.detail)}</div>
-        </div>`).join('')}
+    <div class="ledgerMetrics gwMetrics">
+      <div class="ledgerMetric"><span>纳管项目网关</span><strong>${gateways.length}<small>台</small></strong></div>
+      <div class="ledgerMetric"><span>在线连接网关</span><strong>${connected}<small> / ${gateways.length} 台</small></strong></div>
+      <div class="ledgerMetric"><span>下挂现场设备</span><strong>${devices.length}<small>台</small></strong></div>
+      <div class="ledgerMetric"><span>设备在线率</span><strong>${onlineRate}</strong></div>
+    </div>
+
+    <div class="toolbarRow ledgerFilters gwFilters">
+      ${renderLedgerProjectFilter()}
+      <div class="filterPills" role="group" aria-label="网关连接状态">
+        ${Object.entries(filters).map(([key, meta]) => `
+          <button type="button" class="${state.gatewayStatusFilter === key ? 'on' : ''}" aria-pressed="${state.gatewayStatusFilter === key}"
+            onclick="setGatewayStatusFilter('${key}')">${meta.label} (${matches(key).length})</button>`).join('')}
+      </div>
+      <span class="barMeta">共 ${visible.length} 台网关 · ${visibleDeviceCount} 台设备</span>
+    </div>
+    <div class="gwList">
+      ${visible.map(renderGatewayCard).join('') || '<p class="gwEmpty">没有符合筛选条件的网关</p>'}
     </div>`;
 }
 
-// 6. Members & Direct Grants
+// 6. Members & Direct Grants (Interactive Project Scope Grants + Functional Grants!)
 function renderAdminMembers() {
   return `
     <div class="pageHead">
       <div>
         <h1>成员授权</h1>
-        <p>平台仅保留管理员与成员两级系统身份，不维护繁杂角色树，直接按具体成员点选授予对应业务功能权限。</p>
+        <p>平台仅保留管理员与成员两级系统身份，直接按具体成员点选授予<strong>项目范围权限</strong>与<strong>业务功能权限</strong>；调整后成员端可切换的项目清单即时生效。</p>
       </div>
       <span class="tag">单客户独立实例：东澜建设集团</span>
     </div>
@@ -478,7 +711,7 @@ function renderAdminMembers() {
             <th>姓名</th>
             <th>系统身份</th>
             <th>登录方式</th>
-            <th>授权项目</th>
+            <th style="min-width:250px">授权项目范围（点击即时切换）</th>
             <th>功能权限（点击即时切换）</th>
           </tr>
         </thead>
@@ -487,7 +720,16 @@ function renderAdminMembers() {
             <td class="cellPrimary nowrap">${h(m.name)}</td>
             <td class="nowrap"><span class="tag ${m.sysRole === '管理员' ? 'cobalt' : ''}">${h(m.sysRole)}</span></td>
             <td class="nowrap">${h(m.loginMode)}</td>
-            <td class="nowrap">${h(m.projects)}</td>
+            <td>
+              ${m.sysRole === '管理员'
+                ? `<span class="tag cobalt">全部项目（含新建项目）</span>`
+                : `<div style="display:flex;gap:6px;flex-wrap:wrap">
+                    ${state.projects.map(p => {
+                      const hasPrj = (m.projectIds || []).includes(p.id);
+                      return `<button type="button" class="grantChip projChip ${hasPrj ? 'on' : ''}" onclick="toggleMemberProject('${m.id}', '${p.id}')">${hasPrj ? ico('Check', 11) : ''}${h(p.shortName)}</button>`;
+                    }).join('')}
+                  </div>`}
+            </td>
             <td>
               ${m.sysRole === '管理员'
                 ? `<span class="tag cobalt">全部平台治理、主数据与实例权限</span>`

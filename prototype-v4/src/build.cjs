@@ -4,22 +4,24 @@ const vm = require('vm');
 
 const srcDir = __dirname;
 const outFile = path.resolve(srcDir, '../index.html');
-const v3Src = path.resolve(srcDir, '../../prototype-v3/src');
 
-const iconsJson = fs.readFileSync(path.join(v3Src, 'icons.json'), 'utf8');
+const iconsJson = fs.readFileSync(path.join(srcDir, 'icons.json'), 'utf8');
 const iconsObj = JSON.parse(iconsJson);
-const camerasB64 = fs.readFileSync(path.join(v3Src, 'cameras.png')).toString('base64');
+const camerasB64 = fs.readFileSync(path.join(srcDir, 'cameras.png')).toString('base64');
 
 const css = [
   fs.readFileSync(path.join(srcDir, 'style.css'), 'utf8'),
-  fs.readFileSync(path.join(srcDir, 'studio.css'), 'utf8')
+  fs.readFileSync(path.join(srcDir, 'studio.css'), 'utf8'),
+  fs.readFileSync(path.join(srcDir, 'studio-amis.css'), 'utf8')
 ].join('\n\n');
 
 const jsParts = [
-  fs.readFileSync(path.join(v3Src, 'data.js'), 'utf8'),
+  fs.readFileSync(path.join(srcDir, 'studio-data.js'), 'utf8'),
   fs.readFileSync(path.join(srcDir, 'bridge.js'), 'utf8'),
-  fs.readFileSync(path.join(v3Src, 'engine.js'), 'utf8'),
-  fs.readFileSync(path.join(v3Src, 'editors.js'), 'utf8'),
+  fs.readFileSync(path.join(srcDir, 'studio-context.js'), 'utf8'),
+  fs.readFileSync(path.join(srcDir, 'studio-engine.js'), 'utf8'),
+  fs.readFileSync(path.join(srcDir, 'studio-amis.js'), 'utf8'),
+  fs.readFileSync(path.join(srcDir, 'studio-editors.js'), 'utf8'),
   fs.readFileSync(path.join(srcDir, 'data.js'), 'utf8'),
   fs.readFileSync(path.join(srcDir, 'clerk.js'), 'utf8'),
   fs.readFileSync(path.join(srcDir, 'admin.js'), 'utf8'),

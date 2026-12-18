@@ -3,11 +3,34 @@
 function render() {
   const root = document.getElementById('app');
   if (!root) return;
+  const previousPage = root.querySelector('.wbLivePage')?.dataset.pageKey;
+  const scroll = new Map([...root.querySelectorAll('[data-ae-scroll]')].map(el => [el.dataset.aeScroll, el.scrollTop]));
   if (state.screen === 'login') root.innerHTML = renderLogin();
-  else if (state.screen === 'role') root.innerHTML = renderRoleSelect();
   else if (state.screen === 'clerk') root.innerHTML = renderClerk();
   else root.innerHTML = renderAdmin();
+  root.querySelectorAll('[data-ae-scroll]').forEach(el => { el.scrollTop = scroll.get(el.dataset.aeScroll) || 0; });
+  const currentPage = root.querySelector('.wbLivePage')?.dataset.pageKey;
+  if (currentPage && currentPage !== previousPage) {
+    const receipt = getReceiptById(state.activeReceiptId);
+    const tpl = getReceiptTemplate(receipt);
+    notifyAmisEvent(tpl.pages[getWorkbenchSteps(tpl)[receipt.step]?.pageId], 'init');
+  }
 }
+
+window.addEventListener('keydown', event => {
+  if (!['Delete', 'Backspace'].includes(event.key) || event.defaultPrevented || event.repeat || event.isComposing ||
+      event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  if (state.screen !== 'admin' || state.adminTab !== 'studio' || state.studioView !== 'amis' ||
+      state.amisPreviewMode || $('layer')?.open || !document.querySelector('.aeEditor')) return;
+  const editable = 'input, textarea, select, [contenteditable]';
+  if (event.target.closest?.(editable) || document.activeElement?.closest(editable)) return;
+  const region = selectedAmisRegion();
+  const { block } = amisContext();
+  if (!region && !block) return;
+  event.preventDefault();
+  if (region) deleteAmisRegion(region);
+  else editAmisStructure(block.uid, 'delete');
+});
 
 window.addEventListener('DOMContentLoaded', () => {
   const dlg = document.getElementById('layer');

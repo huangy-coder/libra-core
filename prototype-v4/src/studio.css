@@ -171,7 +171,7 @@
 .studioRoot .studioShell.maximized { position: fixed; inset: 0; height: 100vh; z-index: 60; }
 
 .studioRoot .designHead {
-  height: 58px; padding: 0 22px; background: var(--paper);
+  min-height: 58px; padding: 10px 22px; flex-wrap: wrap; background: var(--paper);
   border-bottom: 1px solid var(--ruleSoft); flex: none; gap: 12px;
 }
 .studioRoot .designBar {
@@ -179,6 +179,7 @@
   flex: none; background: #F4F6F8;
 }
 .studioRoot .editName { gap: 10px; min-width: 0; }
+.studioRoot .editName .projSwitcher select { max-width: 148px; }
 .studioRoot .editName h1 { font-size: 18px; font-weight: 600; overflow: hidden; }
 .studioRoot .editName h1 button {
   font: inherit; color: var(--ink); display: inline-flex; align-items: center; gap: 5px;
@@ -440,35 +441,6 @@
 .studioRoot .trOut { color: var(--inkSub); overflow-wrap: anywhere; }
 .studioRoot .traceRow time { color: var(--muted); font-family: var(--fontMono); }
 
-/* ③ AMIS Page Designer */
-.studioRoot .amisPalGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.studioRoot .amisPalChip {
-  display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 4px;
-  border: 1px solid var(--rule); background: var(--white); font-size: 12px; color: var(--inkSub); text-align: left;
-}
-.studioRoot .amisPalChip:hover { border-color: var(--cobalt); background: var(--cobaltTint); color: var(--cobalt); }
-.studioRoot .amisCanvasWrap { flex: 1; overflow: auto; padding: 18px; background: #E9EDF1; display: flex; justify-content: center; align-items: flex-start; }
-.studioRoot .amisDeviceFrame {
-  background: var(--white); border: 1px solid var(--rule); border-radius: 4px;
-  padding: 16px 18px; width: 100%; max-width: 780px; transition: max-width 180ms ease-out;
-}
-.studioRoot .amisDeviceFrame.h5 { max-width: 390px; border: 5px solid #BFCAD6; border-radius: 20px; padding: 14px; box-shadow: 0 8px 24px rgba(20, 27, 36, 0.08); }
-.studioRoot .amisDeviceFrame.h5 .amisCell.half { grid-column: span 2; }
-.studioRoot .amisDeviceFrame.h5 .meter, .studioRoot .amisDeviceFrame.h5 .feeds { grid-template-columns: 1fr; }
-.studioRoot .amisFrameHead { padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--ruleSoft); }
-.studioRoot .amisGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.studioRoot .amisCell.full { grid-column: span 2; }
-.studioRoot .amisCell.half { grid-column: span 1; }
-.studioRoot .amisEditBlock { border: 1px dashed #BCC6D2; border-radius: 4px; padding: 8px 10px; background: var(--paper); cursor: pointer; }
-.studioRoot .amisEditBlock.isPlugin { border-color: var(--cobaltLine); background: #F5F9FD; }
-.studioRoot .amisEditBlock.selected { border-style: solid; border-color: var(--cobalt); box-shadow: 0 0 0 2px var(--cobaltTint); background: var(--white); }
-.studioRoot .amisBlockBar { margin-bottom: 7px; padding-bottom: 5px; border-bottom: 1px solid var(--ruleSoft); }
-.studioRoot .bTypeTag {
-  display: inline-flex; align-items: center; gap: 4px; font: 600 10.5px var(--fontMono);
-  padding: 2px 6px; border-radius: 3px; background: #ECEFF3; color: var(--inkSub);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 165px;
-}
-.studioRoot .bTypeTag.plugin { background: var(--cobaltTint); color: var(--cobalt); }
 .studioRoot .amisAlert { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 4px; font-size: 12.5px; }
 .studioRoot .amisAlert.info { background: var(--cobaltTint); color: var(--cobalt); }
 .studioRoot .amisAlert.warning { background: var(--brassTint); color: var(--brass); }
