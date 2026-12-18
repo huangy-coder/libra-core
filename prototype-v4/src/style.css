@@ -1,0 +1,693 @@
+/* ==========================================================================
+   LIBRA — Unified Daylight Architectural Metrology Design System
+   100% Unified Light Theme: Concrete Canvas, Drafting Paper, Satin Aluminum,
+   Deep Slate Ink & Blueprint Cobalt (#0D4F8B). Zero dark-theme surfaces.
+   ========================================================================== */
+:root {
+  --canvas: #EEF1F4;
+  --paper: #FAFBFD;
+  --white: #FFFFFF;
+  --aluminum: #F3F6FA;
+  --ink: #141B24;
+  --inkSub: #374556;
+  --muted: #647487;
+  --rule: #D3DBE4;
+  --ruleSoft: #E4E9F0;
+
+  --cobalt: #0D4F8B;
+  --cobaltHover: #093E6E;
+  --cobaltTint: #E9F1F9;
+  --cobaltLine: #B6CEE4;
+
+  --sage: #127053;
+  --sageTint: #E5F4EE;
+  --sageLine: #A7D6C4;
+  --brass: #B5650E;
+  --brassTint: #FCF2E4;
+  --brassLine: #E8C79B;
+  --rust: #A8322D;
+  --rustTint: #FBEAE9;
+
+  --fontSans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --fontNum: "DIN Alternate", "Helvetica Neue", "Arial Narrow", "PingFang SC", sans-serif;
+  --fontMono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; min-height: 100%; background: var(--canvas); color: var(--ink); }
+body, button, input, select, textarea {
+  font: 14px/1.55 var(--fontSans);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, ul, ol { margin: 0; padding: 0; }
+button {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font: inherit; color: inherit;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+}
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+svg.ico { flex: none; vertical-align: middle; }
+.num { font-family: var(--fontNum); font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--fontMono); font-size: 12.5px; }
+.nowrap { white-space: nowrap; }
+
+@keyframes stageIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.stageIn { animation: stageIn 220ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .stageIn { animation: none !important; }
+  button { transition: none !important; }
+}
+
+/* --- Shared Buttons & Status Tags (100% Unified Light) --- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 36px; padding: 0 15px; border-radius: 4px;
+  border: 1px solid var(--rule); background: var(--white);
+  font-size: 13.5px; font-weight: 500; color: var(--ink); white-space: nowrap;
+}
+.btn:hover { border-color: #9FB0C2; background: #F4F7FA; }
+.btn.primary { background: var(--cobalt); border-color: var(--cobalt); color: var(--white); }
+.btn.primary:hover { background: var(--cobaltHover); border-color: var(--cobaltHover); }
+.btn.secondary { background: var(--cobaltTint); border-color: var(--cobaltLine); color: var(--cobalt); font-weight: 600; }
+.btn.secondary:hover { background: #DCE9F6; border-color: var(--cobalt); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--inkSub); }
+.btn.ghost:hover { background: rgba(13, 79, 139, 0.06); color: var(--cobalt); }
+.btn.sm { height: 30px; padding: 0 11px; font-size: 12.5px; }
+.btn.lg { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 600; }
+
+.tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 8px; border-radius: 3px; font-size: 12px; font-weight: 500; white-space: nowrap;
+  background: #E8EDF2; color: var(--inkSub);
+}
+.tag.sage { background: var(--sageTint); color: var(--sage); }
+.tag.cobalt { background: var(--cobaltTint); color: var(--cobalt); }
+.tag.brass { background: var(--brassTint); color: var(--brass); }
+.tag.rust { background: var(--rustTint); color: var(--rust); }
+
+.liveDot {
+  width: 7px; height: 7px; border-radius: 50%; background: #14966C;
+  display: inline-block; flex: none;
+}
+.plateTag {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 3px;
+  background: var(--cobalt); color: var(--white); font-weight: 600; font-size: 13.5px;
+  letter-spacing: 0.04em;
+}
+.calRuler { width: 100%; height: 14px; display: block; }
+
+/* ==========================================================================
+   1. REDESIGNED LOGIN PAGE — Unified Daylight Architectural Cover Sheet
+   ========================================================================== */
+.loginPage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #F2F5F8;
+  background-image:
+    linear-gradient(rgba(13, 79, 139, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 79, 139, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.loginTopBar {
+  height: 60px; padding: 0 36px;
+  background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.brandLockup { display: inline-flex; align-items: center; gap: 10px; }
+.brandName { font-family: var(--fontNum); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.loginSitePill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 12px; border-radius: 4px;
+  border: 1px solid var(--sageLine); background: var(--sageTint);
+  color: var(--sage); font-size: 12.5px; font-weight: 500;
+}
+
+.loginStage {
+  flex: 1;
+  max-width: 1120px; width: 100%; margin: 0 auto;
+  padding: 40px 32px 52px;
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+}
+.loginEditorial { display: flex; flex-direction: column; gap: 22px; }
+.loginHeadline {
+  font-size: clamp(30px, 3.2vw, 40px);
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.loginLead {
+  font-size: 15px; line-height: 1.7; color: var(--inkSub); max-width: 48ch;
+}
+.loginRulerBlock {
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.loginRulerStats {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+}
+.loginRulerStats > div {
+  padding: 16px 18px; border-right: 1px solid var(--ruleSoft);
+}
+.loginRulerStats > div:last-child { border-right: none; }
+.loginRulerStats span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.loginRulerStats strong { font-family: var(--fontNum); font-size: 24px; font-weight: 700; color: var(--ink); line-height: 1.1; }
+.loginRulerStats small { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+.loginRulerStrip {
+  background: var(--aluminum); border-top: 1px solid var(--ruleSoft);
+  padding: 6px 16px 2px;
+}
+
+.loginPreviewMat {
+  display: grid; grid-template-columns: 184px 1fr; gap: 16px; align-items: center;
+  padding: 12px 14px; background: var(--white); border: 1px solid var(--rule); border-radius: 4px;
+}
+.loginPreviewMat .camTile { aspect-ratio: 1.85; border-radius: 3px; }
+.loginPreviewMeta h3 { font-size: 14px; font-weight: 600; color: var(--ink); }
+.loginPreviewMeta p { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.55; }
+.loginPreviewFoot {
+  display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 12px; color: var(--cobalt); font-weight: 500;
+}
+
+/* Right Precision Auth Card (Daylight White with Blueprint Top Rule) */
+.loginCard {
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--cobalt);
+  border-radius: 4px;
+  padding: 34px 36px 28px;
+  box-shadow: 0 12px 32px rgba(20, 27, 36, 0.05);
+}
+.loginCard h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+.loginCardSub { font-size: 13.5px; color: var(--muted); margin: 5px 0 24px; }
+
+.underlineTabs {
+  display: flex; gap: 24px; border-bottom: 1px solid var(--rule); margin-bottom: 22px;
+}
+.underlineTabs button {
+  padding: 0 0 10px; font-size: 14px; font-weight: 500; color: var(--muted);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.underlineTabs button.on { color: var(--cobalt); border-bottom-color: var(--cobalt); font-weight: 600; }
+
+.fGroup { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.fGroup label { font-size: 13px; font-weight: 500; color: var(--inkSub); }
+.fGroup input, .fGroup select, .fGroup textarea {
+  height: 41px; padding: 0 12px; border-radius: 4px;
+  border: 1px solid #C5CFD9; background: var(--white); font: inherit; color: var(--ink);
+}
+.fGroup textarea { height: auto; min-height: 82px; padding: 10px 12px; resize: vertical; }
+.fGroup input:focus, .fGroup select:focus, .fGroup textarea:focus {
+  outline: none; border-color: var(--cobalt); box-shadow: 0 0 0 3px var(--cobaltTint);
+}
+.fGrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.loginCheck {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--inkSub);
+  cursor: pointer; margin: 2px 0 18px;
+}
+.loginCheck input { width: 15px; height: 15px; accent-color: var(--cobalt); }
+.ssoBox {
+  padding: 20px; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper);
+  margin-bottom: 14px;
+}
+.ssoBox p { font-size: 13px; color: var(--muted); margin: 6px 0 16px; line-height: 1.65; }
+.loginCardFoot {
+  margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--ruleSoft);
+  display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted);
+}
+
+/* ==========================================================================
+   2. ROLE SELECTION — Unified Light Architectural Folio (Both Wings Light!)
+   ========================================================================== */
+.rolePage { min-height: 100vh; display: flex; flex-direction: column; background: var(--canvas); }
+.slimBar {
+  height: 56px; padding: 0 28px; background: var(--white); border-bottom: 1px solid var(--rule);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none;
+}
+.barLeft, .barRight { display: flex; align-items: center; gap: 18px; }
+.barDivider { width: 1px; height: 16px; background: var(--rule); }
+.barMeta { font-size: 13px; color: var(--muted); }
+
+.roleBody {
+  flex: 1; max-width: 1120px; width: 100%; margin: 0 auto;
+  padding: 44px 28px 56px; display: flex; flex-direction: column; justify-content: center;
+}
+.roleHeader { margin-bottom: 26px; }
+.roleHeader h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+.roleHeader p { font-size: 14px; color: var(--muted); margin-top: 6px; }
+
+.roleFolio {
+  display: grid; grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--rule); border-radius: 6px; overflow: hidden;
+  background: var(--white);
+}
+.roleWing {
+  padding: 34px 36px; display: flex; flex-direction: column; gap: 20px; text-align: left;
+  background: var(--white); color: var(--ink);
+}
+.roleWing.clerkWing {
+  border-right: 1px solid var(--rule);
+  border-top: 3px solid var(--cobalt);
+}
+.roleWing.adminWing {
+  background: var(--paper);
+  border-top: 3px solid var(--sage);
+}
+.roleWingHead { display: flex; align-items: center; justify-content: space-between; }
+.roleWing h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.015em; color: var(--ink); }
+.roleWingDesc { font-size: 14px; line-height: 1.65; color: var(--muted); max-width: 44ch; }
+
+.roleFacts {
+  border-top: 1px solid var(--ruleSoft); border-bottom: 1px solid var(--ruleSoft);
+  padding: 14px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+}
+.roleFacts span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.roleFacts strong { font-family: var(--fontNum); font-size: 25px; font-weight: 700; line-height: 1.1; color: var(--ink); }
+
+.roleScope { list-style: none; display: flex; flex-direction: column; gap: 9px; font-size: 13.5px; color: var(--inkSub); }
+.roleScope li { display: flex; align-items: center; gap: 9px; }
+.clerkWing .roleScope svg { color: var(--cobalt); }
+.adminWing .roleScope svg { color: var(--sage); }
+.roleWingFoot { margin-top: auto; padding-top: 6px; }
+
+/* ==========================================================================
+   3. MATERIAL CLERK — Unified Light Orders + Immersive Single-Page Receiving
+   (STRICTLY ZERO LEFT-RIGHT SPLIT & 100% UNIFIED LIGHT THEME!)
+   ========================================================================== */
+.clerkShell { min-height: 100vh; display: flex; flex-direction: column; background: var(--canvas); }
+.clerkNav { display: flex; align-items: stretch; gap: 8px; height: 56px; margin-left: 14px; }
+.clerkNav button {
+  padding: 0 14px; display: inline-flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 500; color: var(--muted);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.clerkNav button:hover { color: var(--cobalt); }
+.clerkNav button.on { color: var(--cobalt); border-bottom-color: var(--cobalt); font-weight: 600; }
+.navCount {
+  font-family: var(--fontNum); font-size: 12px; padding: 1px 6px; border-radius: 3px;
+  background: #EAEFF4; color: var(--inkSub);
+}
+.clerkNav button.on .navCount { background: var(--cobaltTint); color: var(--cobalt); }
+
+/* 3A. Clerk Orders Ledger */
+.pageContainer { max-width: 1220px; width: 100%; margin: 0 auto; padding: 28px 28px 56px; }
+.pageHead {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+  padding-bottom: 20px; border-bottom: 1px solid var(--rule); margin-bottom: 20px; flex-wrap: wrap;
+}
+.pageHead h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+.pageHead p { font-size: 13.5px; color: var(--muted); margin-top: 4px; max-width: 780px; }
+
+.ledgerMetrics {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--white); border: 1px solid var(--rule); border-radius: 4px;
+  margin-bottom: 20px;
+}
+.ledgerMetric { padding: 16px 20px; border-right: 1px solid var(--ruleSoft); }
+.ledgerMetric:last-child { border-right: none; }
+.ledgerMetric span { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.ledgerMetric strong {
+  font-family: var(--fontNum); font-size: 28px; font-weight: 700; line-height: 1.05; color: var(--ink);
+}
+.ledgerMetric small { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 5px; }
+
+.toolbarRow {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  margin-bottom: 14px; flex-wrap: wrap;
+}
+.filterPills { display: flex; gap: 6px; }
+.filterPills button {
+  height: 32px; padding: 0 13px; border-radius: 4px; border: 1px solid var(--rule);
+  background: var(--white); font-size: 13px; color: var(--inkSub); font-weight: 500;
+}
+.filterPills button.on { background: var(--cobalt); border-color: var(--cobalt); color: var(--white); }
+
+.searchBox {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 11px;
+  border: 1px solid var(--rule); border-radius: 4px; background: var(--white); min-width: 260px;
+}
+.searchBox svg { color: var(--muted); }
+.searchBox input { border: 0; outline: none; background: transparent; width: 100%; font-size: 13px; }
+
+.orderLedger {
+  background: var(--white); border: 1px solid var(--rule); border-radius: 4px; overflow: hidden;
+}
+.orderRow { border-bottom: 1px solid var(--ruleSoft); }
+.orderRow:last-child { border-bottom: none; }
+.orderMain {
+  display: grid; grid-template-columns: 1.25fr 1.25fr 1.35fr 0.9fr auto;
+  gap: 18px; align-items: center; padding: 18px 20px;
+}
+.orderMain:hover { background: #F7F9FB; }
+.orderCode { font-family: var(--fontMono); font-size: 13px; font-weight: 600; color: var(--cobalt); }
+.orderTitle { font-size: 15px; font-weight: 600; color: var(--ink); margin-top: 3px; }
+.orderSub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+.progWrap { display: flex; flex-direction: column; gap: 5px; }
+.progNumbers { display: flex; justify-content: space-between; font-size: 12.5px; }
+.progNumbers strong { font-family: var(--fontNum); font-size: 15px; color: var(--ink); }
+.progTrack { height: 6px; background: #DFE6EE; border-radius: 2px; overflow: hidden; }
+.progFill { height: 100%; background: var(--cobalt); }
+.progFill.done { background: var(--sage); }
+
+.orderActions { display: flex; align-items: center; gap: 8px; }
+
+.orderDetailTray {
+  background: var(--aluminum); border-top: 1px solid var(--ruleSoft);
+  padding: 14px 20px 16px;
+}
+.trayHead {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: 12.5px; color: var(--muted); margin-bottom: 10px;
+}
+.trayReceipts { display: flex; flex-direction: column; gap: 6px; }
+.trayRecItem {
+  display: grid; grid-template-columns: 130px 110px 1fr 140px auto;
+  gap: 12px; align-items: center; padding: 9px 12px;
+  background: var(--white); border: 1px solid var(--ruleSoft); border-radius: 4px;
+  font-size: 13px;
+}
+
+/* 3B. Clerk Immersive Single-Page Receiving Stage (100% Unified Light, ZERO left-right split!) */
+.wbShell {
+  flex: 1; display: flex; flex-direction: column; background: var(--canvas);
+  color: var(--ink); padding-bottom: 74px;
+}
+.wbOrderRibbon {
+  background: var(--paper); border-bottom: 1px solid var(--rule);
+  padding: 12px 28px;
+}
+.wbOrderRibbonInner {
+  max-width: 1180px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+.wbOrderSpecs { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.wbOrderSpecItem { display: flex; flex-direction: column; gap: 1px; }
+.wbOrderSpecItem span { font-size: 11.5px; color: var(--muted); }
+.wbOrderSpecItem strong { font-size: 13.5px; color: var(--ink); font-weight: 600; }
+.wbRibbonSep { width: 1px; height: 26px; background: var(--rule); }
+
+/* Step Sequence Track (Unified Light) */
+.wbStepBar {
+  background: var(--white); border-bottom: 1px solid var(--rule);
+  padding: 0 28px;
+}
+.wbSteps {
+  max-width: 1180px; margin: 0 auto; list-style: none;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+}
+.wbSteps li {
+  padding: 12px 14px; display: flex; align-items: center; justify-content: center; gap: 9px;
+  font-size: 13.5px; color: var(--muted);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.wbSteps li b {
+  width: 21px; height: 21px; border-radius: 3px; background: #EAEFF4; color: var(--muted);
+  display: grid; place-items: center; font-family: var(--fontNum); font-size: 12px;
+}
+.wbSteps li.now { color: var(--cobalt); font-weight: 600; border-bottom-color: var(--cobalt); background: #F5F9FD; }
+.wbSteps li.now b { background: var(--cobalt); color: var(--white); }
+.wbSteps li.past { color: var(--sage); font-weight: 500; }
+.wbSteps li.past b { background: var(--sageTint); color: var(--sage); }
+
+/* Main Single-Column Vertical Instrument Stage */
+.wbStage {
+  flex: 1; max-width: 1180px; width: 100%; margin: 0 auto;
+  padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 16px;
+}
+.wbCamPair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.wbCamPair.single { grid-template-columns: 1fr; }
+.wbCamPair.single .camTile { aspect-ratio: 2.55; }
+
+/* Real Embedded Camera Frame */
+.camTile {
+  position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 4px; aspect-ratio: 1.92; width: 100%; display: block;
+  background: #DCE3EB; border: 1px solid var(--rule); text-align: left;
+}
+.camTile .photo {
+  position: absolute; inset: 0; background-position: 0 0; background-size: 200% 200%; z-index: -2;
+}
+.camTile.rear .photo { background-position-x: 100%; }
+.camTile.steel .photo { background-position-y: 100%; }
+.camTile::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(20,27,36,0.34) 0%, transparent 26%, transparent 76%, rgba(20,27,36,0.40) 100%);
+}
+.camTag {
+  position: absolute; top: 10px; left: 10px;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 9px; border-radius: 3px; background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(20, 27, 36, 0.12); color: var(--ink); font-size: 12px; font-weight: 600;
+}
+.camStamp {
+  position: absolute; top: 10px; right: 10px;
+  padding: 4px 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.90);
+  font-family: var(--fontMono); font-size: 11px; color: var(--ink); font-weight: 500;
+}
+.camZoomHint {
+  position: absolute; right: 10px; bottom: 10px;
+  padding: 3px 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.90);
+  color: var(--ink); font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;
+}
+.camTile.zoomCam { aspect-ratio: 1.72; }
+
+/* Signature Satin-Aluminum Light Scale Instrument Bezel */
+.scaleInstrument {
+  background: var(--white); border: 1px solid var(--rule); border-radius: 4px;
+  overflow: hidden;
+}
+.scaleBezelMain {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 28px;
+  align-items: center; padding: 20px 26px 18px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7FAFD 100%);
+}
+.scaleStateRow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12.5px; color: var(--sage); font-weight: 600; margin-bottom: 6px;
+}
+.scaleBigNum {
+  font-family: var(--fontNum); font-size: 62px; font-weight: 700; line-height: 0.96;
+  letter-spacing: -0.025em; color: var(--ink);
+}
+.scaleBigNum small {
+  font-size: 22px; font-weight: 500; color: var(--muted); margin-left: 8px;
+}
+.scaleCurveWrap { min-width: 0; }
+.scaleCurveWrap .wCurve { width: 100%; height: 60px; display: block; }
+.scaleCurveFoot {
+  display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted);
+  margin-top: 4px;
+}
+.scaleRulerWrap { background: var(--aluminum); border-top: 1px solid var(--ruleSoft); padding: 4px 16px 0; }
+
+.camSeg {
+  display: inline-flex; border: 1px solid var(--rule); border-radius: 4px;
+  background: var(--aluminum); overflow: hidden;
+}
+.camSeg button {
+  height: 34px; padding: 0 13px; font-size: 12.5px; color: var(--inkSub);
+  border-right: 1px solid var(--rule);
+}
+.camSeg button:last-child { border-right: none; }
+.camSeg button.on { background: var(--cobalt); color: var(--white); font-weight: 600; }
+
+/* Drafting sheets for Step 1 Unload, Step 3 Quantity, Step 4 Done */
+.stageDraftSheet {
+  max-width: 820px; width: 100%; margin: 10px auto 0;
+  background: var(--white); color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 4px; padding: 28px 32px;
+}
+.stageDraftSheet h2 { font-size: 20px; font-weight: 600; color: var(--ink); }
+.stageDraftSheet p.lead { font-size: 13.5px; color: var(--muted); margin-top: 5px; }
+
+.checkBanner {
+  display: flex; align-items: center; gap: 12px; padding: 15px 16px;
+  border: 1px solid #C6CFD9; border-radius: 4px; background: var(--paper);
+  cursor: pointer; margin-top: 16px; font-weight: 500;
+}
+.checkBanner.checked { border-color: var(--sage); background: var(--sageTint); color: #0F4D3A; }
+.checkBanner input { width: 18px; height: 18px; accent-color: var(--sage); }
+
+.qtyHeaderBand {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 20px;
+  padding: 20px 22px; background: var(--cobaltTint); color: var(--ink);
+  border: 1px solid var(--cobaltLine); border-radius: 4px; margin: 18px 0;
+}
+.qtyHeaderBand span { display: block; font-size: 12.5px; color: var(--inkSub); margin-bottom: 4px; }
+.qtyHeaderBand strong { font-family: var(--fontNum); font-size: 46px; font-weight: 700; line-height: 1; color: var(--cobalt); }
+.qtyHeaderBand small { font-size: 18px; color: var(--inkSub); margin-left: 6px; }
+
+.reconcileGrid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  border: 1px solid var(--rule); border-radius: 4px; background: var(--paper);
+  margin-bottom: 18px;
+}
+.reconcileCell { padding: 13px 16px; border-right: 1px solid var(--ruleSoft); }
+.reconcileCell:last-child { border-right: none; }
+.reconcileCell span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+.reconcileCell b { font-family: var(--fontNum); font-size: 17px; color: var(--ink); }
+
+.emptyStage {
+  max-width: 520px; margin: 72px auto; text-align: center;
+  padding: 36px 32px; background: var(--white); border: 1px solid var(--rule); border-radius: 4px;
+}
+.emptyStage h2 { font-size: 20px; color: var(--ink); margin: 12px 0 8px; }
+.emptyStage p { font-size: 13.5px; color: var(--muted); margin-bottom: 22px; line-height: 1.65; }
+
+/* Fixed Daylight Action Deck */
+.wbDock {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 68px;
+  background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px);
+  border-top: 1px solid var(--rule);
+  padding: 0 28px; z-index: 20; display: flex; align-items: center;
+}
+.wbDockInner {
+  max-width: 1180px; width: 100%; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+
+/* Slide-up Sheet for Queue / Order Detail */
+.sheetBackdrop { position: fixed; inset: 0; background: rgba(20, 27, 36, 0.32); z-index: 40; }
+.slideSheet {
+  position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: min(680px, 100%); max-height: 76vh; overflow: auto;
+  background: var(--white); color: var(--ink);
+  border-top: 2px solid var(--cobalt); border-radius: 6px 6px 0 0;
+  padding: 20px 26px 28px; z-index: 41;
+  box-shadow: 0 -16px 40px rgba(20, 27, 36, 0.14);
+}
+.sheetHead {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 14px; border-bottom: 1px solid var(--rule); margin-bottom: 16px;
+}
+.sheetHead h3 { font-size: 16px; font-weight: 600; }
+.queueRow {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 12px 14px; border: 1px solid var(--rule); border-radius: 4px;
+  background: var(--paper); margin-bottom: 8px; text-align: left;
+}
+.queueRow.on { border-color: var(--cobalt); background: var(--cobaltTint); }
+.logList { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.logRow { display: flex; gap: 14px; font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--ruleSoft); }
+.logRow time { font-family: var(--fontMono); font-size: 12px; color: var(--muted); flex: none; }
+
+/* ==========================================================================
+   4. ADMIN CONSOLE — Drafting-Paper Architectural Ledger (100% Unified Light)
+   ========================================================================== */
+.adminShell {
+  min-height: 100vh; display: grid; grid-template-columns: 232px minmax(0, 1fr);
+  background: var(--canvas);
+}
+.adminRail {
+  background: var(--white); border-right: 1px solid var(--rule);
+  display: flex; flex-direction: column; padding: 18px 0;
+  position: sticky; top: 0; height: 100vh;
+}
+.railBrand {
+  padding: 0 20px 18px; border-bottom: 1px solid var(--ruleSoft);
+  display: flex; align-items: center; gap: 10px;
+}
+.railBrand small { display: block; font-size: 11.5px; color: var(--muted); }
+.railGroups { flex: 1; overflow: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 18px; }
+.railGroupLabel { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 0 10px 6px; }
+.railGroupBtns { display: flex; flex-direction: column; gap: 2px; }
+.railBtn {
+  height: 36px; padding: 0 10px; border-radius: 4px;
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 13.5px; color: var(--inkSub); text-align: left;
+}
+.railBtnLeft { display: inline-flex; align-items: center; gap: 9px; }
+.railBtn:hover { background: #F0F3F7; color: var(--ink); }
+.railBtn.on { background: var(--cobaltTint); color: var(--cobalt); font-weight: 600; }
+.railCount { font-family: var(--fontNum); font-size: 12px; color: var(--muted); }
+.railBtn.on .railCount { color: var(--cobalt); }
+.railFoot {
+  padding: 14px 12px 0; border-top: 1px solid var(--ruleSoft);
+  display: flex; flex-direction: column; gap: 4px;
+}
+
+.adminWorkspace { display: flex; flex-direction: column; min-width: 0; }
+.adminTop {
+  height: 56px; padding: 0 28px; background: var(--white); border-bottom: 1px solid var(--rule);
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  position: sticky; top: 0; z-index: 15;
+}
+.adminContent { padding: 26px 28px 60px; max-width: 1320px; width: 100%; }
+
+.tableShell { background: var(--white); border: 1px solid var(--rule); border-radius: 4px; overflow: auto; }
+.ledgerTable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.ledgerTable th {
+  padding: 11px 16px; text-align: left; font-size: 12px; font-weight: 600;
+  color: var(--muted); background: #F5F7FA; border-bottom: 1px solid var(--rule); white-space: nowrap;
+}
+.ledgerTable td { padding: 14px 16px; border-bottom: 1px solid var(--ruleSoft); vertical-align: middle; }
+.ledgerTable tr:last-child td { border-bottom: none; }
+.ledgerTable tbody tr:hover { background: #F7F9FC; }
+.cellPrimary { font-weight: 600; color: var(--ink); }
+.cellSub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.cellLink { color: var(--cobalt); font-weight: 500; font-size: 13px; }
+.cellLink:hover { text-decoration: underline; }
+
+.panelBox { background: var(--white); border: 1px solid var(--rule); border-radius: 4px; padding: 20px 22px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.grantChip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 3px;
+  border: 1px solid var(--rule); background: var(--white); font-size: 12px; color: var(--muted);
+}
+.grantChip.on { border-color: var(--cobaltLine); background: var(--cobaltTint); color: var(--cobalt); font-weight: 500; }
+
+/* Unified Light Modal & Toast */
+.mHead {
+  padding: 16px 22px; border-bottom: 1px solid var(--rule);
+  display: flex; align-items: center; justify-content: space-between; background: var(--white);
+}
+.mHead h3 { font-size: 16px; font-weight: 600; }
+.mClose { width: 30px; height: 30px; border-radius: 4px; display: grid; place-items: center; color: var(--muted); }
+.mClose:hover { background: #E9EEF3; color: var(--ink); }
+.mBody { padding: 20px 22px; background: var(--paper); }
+.mLead { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.6; }
+.metaStrip {
+  display: grid; grid-template-columns: 1.45fr 1fr 0.95fr; gap: 14px;
+  padding: 12px 14px; background: var(--white); border: 1px solid var(--ruleSoft);
+  border-radius: 4px; margin-bottom: 16px;
+}
+.metaStrip span { display: block; font-size: 11.5px; color: var(--muted); }
+.metaStrip b { font-size: 13px; color: var(--ink); }
+.mFoot {
+  padding: 14px 22px; border-top: 1px solid var(--rule);
+  display: flex; justify-content: flex-end; gap: 10px; background: var(--white);
+}
+
+#toast {
+  position: fixed; left: 50%; top: 70px; transform: translate(-50%, -8px);
+  opacity: 0; pointer-events: none; z-index: 9999;
+  background: var(--white); color: var(--ink); padding: 9px 18px; border-radius: 4px;
+  font-size: 13px; font-weight: 500;
+  border: 1px solid var(--cobaltLine); border-left: 3px solid var(--cobalt);
+  box-shadow: 0 10px 28px rgba(20, 27, 36, 0.12);
+  transition: opacity 160ms ease-out, transform 180ms var(--ease);
+}
+#toast.open { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 980px) {
+  .loginStage, .roleFolio, .adminShell, .loginPreviewMat { grid-template-columns: 1fr; }
+  .adminRail { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--rule); }
+  .orderMain { grid-template-columns: 1fr; gap: 10px; }
+  .ledgerMetrics, .reconcileGrid, .grid2, .wbCamPair, .scaleBezelMain, .loginRulerStats { grid-template-columns: 1fr; }
+  .trayRecItem { grid-template-columns: 1fr 1fr; }
+  .wbSteps { grid-template-columns: repeat(2, 1fr); }
+}
