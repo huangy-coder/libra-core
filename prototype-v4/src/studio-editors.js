@@ -123,21 +123,75 @@ function renderTemplateProjectPicker() {
   </label>`;
 }
 
+function gatewayCompatibilitySummary({ status, caps, reasons }) {
+  const [label, tone] = {
+    full: [caps.isMobile ? '移动态可用' : '完整模式', 'sage'],
+    degraded: ['自动降级运行', 'cobalt'],
+    fault: ['设备离线告警', 'rust'],
+    blocked: ['不可用', 'orange']
+  }[status];
+  const explanation = reasons.map(reason => {
+    if (status === 'blocked') return reason.split('，')[0].replace('缺少必选', '缺必选');
+    return reason.replace('：自动降级为', '，');
+  }).join(' · ') || (caps.isMobile ? '无需连接网关' : '满足模板要求');
+  return `${tag(label, tone)}<span class="gwFitReason" title="${h(reasons.join('；'))}">${h(explanation)}</span>`;
+}
+
+function renderGatewayMatrix(templates) {
+  const matrixTpl = templates.find(t => t.key === state.matrixTemplateKey) ||
+    templates.find(t => t.key === state.templateKey) || state.templates.mix;
+  const picker = `<label class="row gwMatrixPicker">业务模板
+    <select data-matrix-template onchange="state.matrixTemplateKey=this.value;render()">
+      ${templates.map(t => `<option value="${h(t.key)}"${t === matrixTpl ? ' selected' : ''}>${h(t.name)} ${t.version ? 'V' + t.version : '未发布'}</option>`).join('')}
+    </select>
+  </label>`;
+  const rows = evaluateTemplateGatewayMatrix(matrixTpl, state.currentProjectId).map(row => `
+    <tr data-matrix-gateway="${h(row.gatewayId)}" data-status="${row.status}">
+      <td><div><b>${h(row.name)}</b><div class="subSmall">${h(row.caps.isMobile ? row.station : row.gatewayId)}</div></div></td>
+      <td>${renderGatewayCapability(row.caps, 'SCALE')}</td>
+      <td>${renderGatewayCapability(row.caps, 'LPR')}</td>
+      <td>${renderGatewayCapability(row.caps, 'CAMERA')}</td>
+      <td><div class="gwFit">${gatewayCompatibilitySummary(row)}</div></td>
+    </tr>`);
+  return `<section class="card tableCard spacer gwMatrix" data-section="gateway-compat-matrix">
+    <div class="cardTitle">${boxHead('项目 × 网关能力适配矩阵', picker)}</div>
+    ${renderTable(['网关 / 作业环境', '地磅 (SCALE)', '车牌识别 (LPR)', '监控 (CAMERA)', '适配模式与说明'], rows)}
+  </section>`;
+}
+
 function templatesCatalogPage() {
   const all = Object.values(state.templates);
   const projectTpls = all.filter(t => !t.isExample).reverse();
   const exampleTpls = all.filter(t => t.isExample);
+  const publishedTpls = all.filter(t => t.version > 0);
+  const bindingRows = RECEIVING_MODES.map(m => {
+    const boundTpl = getTemplateForReceivingMode(m.id, state.currentProjectId);
+    const category = m.kind === 'weighing' ? tag('称重型', 'cobalt') : tag('非称重型', 'sage');
+    return `<tr>
+      <td><div class="row wrap modeName"><b>${h(m.label)}</b>${category}${tag(m.requiredCaps.includes('SCALE') ? '需地磅 SCALE' : '无网关依赖', 'gray')}</div></td>
+      <td>${h(m.desc)}</td>
+      <td>
+        <select data-receiving-mode="${m.id}" aria-label="${h(m.label)}绑定模板" onchange="setProjectReceivingModeTemplate('${m.id}', this.value)">
+          ${publishedTpls.map(t => `<option value="${h(t.key)}"${t.key === boundTpl.key ? ' selected' : ''}>${h(t.name)} V${t.version}</option>`).join('')}
+        </select>
+      </td>
+      <td>${boundTpl ? link('编排模板', `openTemplateInStudio('${boundTpl.key}')`) : ''}</td>
+    </tr>`;
+  });
 
   const renderRows = list => renderTable(
-    ['模板名称', '流程节点', '发布版本', '状态', '操作'],
+    ['模板名称', '关联收货方式', '流程节点', '发布版本', '状态', '操作'],
     list.map(t => {
       const draft = state.drafts[t.key] || t;
       const dirty = isTemplateDirty(t.key);
+      const modes = getReceivingModesForTemplate(t.key, state.currentProjectId);
+      const { requiredCaps } = getTemplateHardwareReqs(t);
       const bizCount = (draft.flow?.nodes || []).filter(n => n.type !== 'start' && n.type !== 'end').length;
       const workCta = t.version > 0 ? link(templateNeedsVehicle(t) ? '新建收发单' : '发起作业', `openNewJobModal('${t.key}')`) : '';
       return `<tr>
-        <td><button type="button" class="row nameCell" onclick="openTemplateInStudio('${t.key}')"><span class="glyph blue sm">${ico('Layers3', 16)}</span><div><b>${h(draft.name)}</b><div class="subSmall">${h(draft.summary || '')}</div></div></button></td>
-        <td>${bizCount ? `${bizCount} 个节点 · ${Object.keys(draft.chains || {}).length} 链 · ${Object.keys(draft.pages || {}).length} 页` : '空白画布'}</td>
+        <td><button type="button" class="row nameCell" onclick="openTemplateInStudio('${t.key}')"><span class="glyph blue sm">${ico('Layers3', 16)}</span><div><div class="row wrap"><b>${h(draft.name)}</b>${tag(requiredCaps.length ? '需地磅' : '无网关可用', 'gray')}</div><div class="subSmall">${h(draft.summary || '')}</div></div></button></td>
+        <td><div class="row wrap">${modes.length ? modes.map(m => tag(h(m.label), 'blue')).join('') : tag('未绑定', 'gray')}</div></td>
+        <td><span class="nowrap">${bizCount ? `${bizCount} 个节点 · ${Object.keys(draft.chains || {}).length} 链 · ${Object.keys(draft.pages || {}).length} 页` : '空白画布'}</span></td>
         <td>${t.version > 0 ? tag('V' + t.version, 'gray') : '<span class="muted">未发布</span>'}</td>
         <td>${t.version === 0 ? tag('未发布草稿', 'orange', true) : dirty ? tag('有草稿', 'orange', true) : tag('已发布', 'green', true)}</td>
         <td><div class="row endRow">${link('编排', `openTemplateInStudio('${t.key}')`)}${link('复制', `openNameTemplateModal('copy','${t.key}')`)}${workCta}</div></td>
@@ -156,7 +210,12 @@ function templatesCatalogPage() {
   return intro('业务模板',
     btn('旧 53 类映射', 'openLegacyMap()', 'BookOpen') + confirmBtn('新建模板', "openNameTemplateModal('new')", 'Plus'),
     renderTemplateProjectPicker() + tag(policyLabel, activePrj.alarmPolicy === 'record' ? 'green' : 'orange')) +
-    `<section class="card tableCard">
+    `<section class="card tableCard" data-section="receiving-mode-bindings">
+      <div class="cardTitle">${boxHead('收货方式与业务模板绑定', tag('业务模板按收货方式关联，与物料解耦', 'gray'))}</div>
+      ${renderTable(['收货方式', '适用作业场景', '当前绑定业务模板', '操作'], bindingRows)}
+    </section>
+    ${renderGatewayMatrix(all)}
+    <section class="card tableCard spacer">
       <div class="cardTitle">${boxHead('项目模板', tag(projectTpls.length + ' 个', 'gray'))}</div>
       ${projectTpls.length ? renderRows(projectTpls) : blankCta}
     </section>
@@ -473,7 +532,14 @@ function deleteDraftTemplate() {
   delete state.templates[key];
   delete state.drafts[key];
   delete state.undoMap[key];
+  const fallbackKey = Object.values(state.templates).find(t => t.version > 0)?.key;
+  for (const [modeId, tplKey] of Object.entries(state.receivingModeTemplates)) {
+    if (tplKey !== key) continue;
+    if (fallbackKey) state.receivingModeTemplates[modeId] = fallbackKey;
+    else delete state.receivingModeTemplates[modeId];
+  }
   state.templateKey = Object.keys(state.templates)[0];
+  syncActiveWorkspaceSnapshot();
   persistState();
   go('templates');
   toast('已删除未发布模板草稿');
@@ -1703,7 +1769,7 @@ function openTemplatePreview() {
   const check = validateTemplateForPublish(tpl);
   if (!check.ok) return toast(check.msg);
 
-  const hasWeigh = templateHasWeighing(tpl) || templateHasQuantity(tpl);
+  const hasWeigh = getTemplateHardwareReqs(tpl).requiredCaps.includes('SCALE');
   const order = getOrderOrDefault(tpl.orderKey);
 
   // Discover all field-driven gateways in this template!
@@ -1712,6 +1778,14 @@ function openTemplatePreview() {
   for (const gw of fieldGws) {
     const f = getUpstreamFormFields(tpl, gw.id).find(x => x.name === gw.fieldName) || { name: gw.fieldName, label: gw.fieldLabel || gw.fieldName, type: gw.operator === 'eq' ? 'select' : 'input-number', options: ['否', '是'] };
     fieldMap.set(gw.fieldName, f);
+  }
+  if (!hasWeigh) {
+    const samples = { countedPieces: 180, unitWeightKg: 27.8, directQty: order.qty };
+    for (const f of getUpstreamFormFields(tpl)) {
+      if (!Object.hasOwn(samples, f.name)) continue;
+      const unit = f.unit || order.unit;
+      fieldMap.set(f.name, { ...f, label: `${f.label} (${unit})`, sample: samples[f.name] });
+    }
   }
 
   const weighInputsHtml = hasWeigh ? `<div class="trialInputs">
@@ -1726,8 +1800,8 @@ function openTemplatePreview() {
     const isEnum = f.type === 'select' || f.type === 'radios';
     const ctrl = isEnum
       ? `<select id="${id}" onchange="updateTrialModal()">${(f.options || ['否', '是']).map(o => `<option value="${h(o)}">${h(o)}</option>`).join('')}</select>`
-      : `<input type="number" step="any" id="${id}" value="175" oninput="updateTrialModal()">`;
-    return field(`${f.nodeLabel ? f.nodeLabel + ' · ' : ''}${f.label}`, ctrl);
+      : `<input type="number" step="any" id="${id}" value="${f.sample ?? 175}" oninput="updateTrialModal()">`;
+    return field(h(`${f.nodeLabel ? f.nodeLabel + ' · ' : ''}${f.label}`), ctrl);
   }).join('')}</div>` : '';
 
   const pub = state.templates[state.templateKey];
@@ -1746,10 +1820,10 @@ function openTemplatePreview() {
 
 function updateTrialModal() {
   const tpl = getStudioDraft();
-  const hasWeigh = templateHasWeighing(tpl) || templateHasQuantity(tpl);
+  const hasWeigh = getTemplateHardwareReqs(tpl).requiredCaps.includes('SCALE');
   const order = getOrderOrDefault(tpl.orderKey);
-  const gross = hasWeigh ? Number($('trGross')?.value || 0) : order.gross;
-  const tare = hasWeigh ? Number($('trTare')?.value || 0) : order.tare;
+  const gross = hasWeigh ? Number($('trGross')?.value || 0) : 0;
+  const tare = hasWeigh ? Number($('trTare')?.value || 0) : 0;
   const ship = hasWeigh ? Number($('trShip')?.value || 0) : order.qty;
   const alarm = Boolean($('trAlarm')?.checked);
 
@@ -1795,6 +1869,10 @@ function updateTrialModal() {
         orderKey: tpl.orderKey, gross, tare, ship, deviceAlarm: alarm, plateMatch: true, formValues: fv
       });
       resCode = lf.resultCode;
+      if (resCode === 'INVALID_QUANTITY') {
+        outEl.innerHTML = `<p class="warning">${h(lf.warnings.join('、'))}</p>`;
+        return;
+      }
       if (lf.hasComputedQty) calcResult = lf;
     }
     const nxt = findNextFlowTarget(tpl.flow, cur.id, resCode, fv);
@@ -1804,7 +1882,7 @@ function updateTrialModal() {
   const calcBlock = calcResult ? `
     <div class="calcHead row between">
       <div><span>试算确定量</span><h2>${fmtQty(tpl.orderKey, calcResult.computedQty)}</h2></div>
-      ${calcResult.exceeded ? tag('偏差超限 · 触发审批', 'orange', true) : tag('容差校验通过', 'green', true)}
+      ${!hasWeigh ? tag('现场数量核算', 'sage') : calcResult.exceeded ? tag('偏差超限 · 触发审批', 'orange', true) : tag('容差校验通过', 'green', true)}
     </div>
     ${calcResult.calcSteps.map(r => pair(`${h(r.name)} · ${h(r.description)}`, `<b>${h(r.output)}</b>`)).join('')}
   ` : `<div class="softSmall">非称重计量模板：按所选节点顺序执行并归档，不生成结算草稿。</div>`;
@@ -1852,11 +1930,19 @@ function openPublishModal() {
   }).join('、') || '无外部插件依赖';
 
   const activePrj = typeof getActiveProject === 'function' ? getActiveProject() : SITE;
+  const preflight = evaluateTemplateGatewayMatrix(tpl, state.currentProjectId).map(row => `
+    <div class="gwPreflightRow" data-matrix-gateway="${h(row.gatewayId)}" data-status="${row.status}">
+      <strong>${h(row.name)}</strong>${gatewayCompatibilitySummary(row)}
+    </div>`).join('');
   modal(`发布业务模板 · ${h(tpl.name)} V${nextV}`, `
     ${pair('发布项目', h(activePrj.name) + (activePrj.code ? ` (${h(activePrj.code)})` : ''))}
     ${pair('版本变化', pub.version === 0 ? '首版 V1（发布后即可发起作业）' : `V${pub.version} → V${nextV}（旧版保留用于历史复算）`)}
     ${pair('模板组成', `${tpl.flow.nodes.length} 节点 · ${Object.keys(tpl.chains).length} 组件链 · ${Object.keys(tpl.pages).length} 页面`)}
     ${pair('锁定插件版本', pinText)}
+    <section class="gwPreflight" data-section="publish-gateway-preflight">
+      <h4>发布前网关适配预检</h4>
+      ${preflight}
+    </section>
     ${field('版本发布说明', `<input id="pubNote" value="${pub.version === 0 ? '首版发布' : '更新流程与规则参数'}">`)}
     <p class="hint">发布后仅新建单据使用 V${nextV}，已在途单据与历史单据继续沿用建单时锁定的旧版本快照。</p>`,
     cancel() + confirmBtn(`确认发布 V${nextV}`, 'publishTemplateNow()', 'Send'));

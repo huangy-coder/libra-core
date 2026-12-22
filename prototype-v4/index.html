@@ -215,7 +215,14 @@ svg.ico { flex: none; vertical-align: middle; }
   min-height: 100vh; height: 100vh; display: flex; flex-direction: column;
   background: var(--white);
 }
-.clerkProjSwitcher:focus-within { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+.slimBar .barRight, .slimBar .projSwitcher, .slimBar .projSwitcher select { min-width: 0; }
+.slimBar .projSwitcher select { text-overflow: ellipsis; }
+.slimBar .projSwitcher:focus-within { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+.slimBar .barMeta { white-space: nowrap; }
+.slimBar .gwSelect:has(option[value="MOBILE_NONE"]:checked) {
+  background: var(--sageTint); border-color: var(--sageLine); color: var(--sage);
+}
+.slimBar .gwSelect select { color: inherit; }
 
 /* Shared ledger controls */
 .pageHead {
@@ -299,6 +306,28 @@ svg.ico { flex: none; vertical-align: middle; }
 .wbOrderSpecItem { display: flex; flex-direction: column; gap: 1px; }
 .wbOrderSpecItem span { font-size: 11.5px; color: var(--muted); }
 .wbOrderSpecItem strong { font-size: 13.5px; color: var(--ink); font-weight: 600; }
+
+/* Gateway capability feedback stays inside the full-width working column. */
+.wbGatewayBar, .wbGuardReason {
+  display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere;
+}
+.wbGatewayBar { padding: 9px 28px; font-size: 13px; line-height: 1.55; }
+.wbGatewayBar.degraded { background: var(--cobaltTint); color: var(--cobalt); }
+.wbGatewayBar.fault { background: var(--rustTint); color: var(--rust); font-weight: 500; }
+.wbGatewayBar.blocked {
+  flex-wrap: wrap; padding-block: 16px; background: var(--brassTint); color: var(--inkSub);
+  border-bottom: 1px solid var(--brassLine);
+}
+.wbGuardReason { flex: 1 1 530px; }
+.wbGuardReason .ico { color: var(--brass); }
+.wbGatewayBar.full { flex-wrap: wrap; padding-block: 12px 0; }
+.wbGatewayBar .tag { max-width: 100%; white-space: normal; padding-block: 4px; }
+.wbGatewayBar.mobile .tag.sage { border: 1px solid var(--sageLine); }
+.wbLivePage .wbActionRow [data-clerk-action="convert-mode"] {
+  font-size: 12.5px; padding-inline: 11px; color: var(--cobalt); border-color: var(--cobaltLine);
+}
+/* Keep focused fields and signature controls above the sticky action dock. */
+.wbLivePage .wbPageMain:has(> .wbPageDock) { scroll-padding-block-end: 76px; }
 
 /* Step sequence track */
 .wbSteps {
@@ -464,6 +493,17 @@ svg.ico { flex: none; vertical-align: middle; }
   background: var(--paper); margin-bottom: 8px; text-align: left;
 }
 .queueRow.on { border-color: var(--cobalt); background: var(--cobaltTint); }
+.stepExecutions { margin-block: 18px 22px; }
+.stepExecList { margin-top: 10px; list-style: none; border-top: 1px solid var(--ruleSoft); }
+.stepExecList li {
+  display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 4px 12px;
+  padding-block: 11px; border-bottom: 1px solid var(--ruleSoft); font-size: 13px;
+}
+.stepExecList li > div {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;
+  color: var(--inkSub); font-size: 12.5px;
+}
+.stepExecList time, .stepExecList .mono { color: var(--muted); font: 12px var(--fontMono); }
 .logList { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .logRow { display: flex; gap: 14px; font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--ruleSoft); }
 .logRow time { font-family: var(--fontMono); font-size: 12px; color: var(--muted); flex: none; }
@@ -682,10 +722,12 @@ svg.ico { flex: none; vertical-align: middle; }
 
 @media (max-width: 760px) {
   .slimBar { padding-inline: 14px; gap: 12px; }
-  .slimBar .barRight { gap: 10px; min-width: 0; }
-  .slimBar .clerkProjSwitcher, .slimBar .clerkProjSwitcher select { min-width: 0; }
-  .slimBar .clerkProjSwitcher select { text-overflow: ellipsis; }
-  .slimBar .barMeta { white-space: nowrap; }
+  .slimBar .barRight { gap: 10px; }
+  .wbLivePage > .wbPageLayout.stackH5:has(.wbPageDock) { scroll-padding-block-end: 112px; }
+  .wbGatewayBar { padding-inline: 16px; font-size: 12.5px; }
+  .wbGatewayBar.blocked { padding-block: 12px; }
+  .wbGatewayBar.blocked .btn { flex: 1 1 auto; }
+  .wbLivePage .wbActionRow [data-clerk-action="convert-mode"] { font-size: 12px; padding-inline: 9px; }
   .stageDraftSheet .reconcileGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .stageDraftSheet .reconcileCell { padding: 10px; }
 }
@@ -694,14 +736,16 @@ svg.ico { flex: none; vertical-align: middle; }
   .slimBar .brandLockup { gap: 5px; }
   .slimBar .brandName { font-size: 18px; }
   .slimBar .barRight {
-    display: grid; grid-template-columns: minmax(0,1fr) 1px auto auto; grid-template-rows: 24px 20px; gap: 2px 7px;
+    flex: 1; display: grid; grid-template-columns: minmax(0,1fr) 1px auto; grid-template-rows: 24px 24px; gap: 2px 7px;
   }
-  .slimBar .clerkProjSwitcher { grid-area: 1 / 1; height: 24px; padding: 0 5px; gap: 4px; }
-  .slimBar .clerkProjSwitcher select { width: 100%; font-size: 12px; padding: 0; }
-  .slimBar .tag { grid-area: 2 / 1; height: 20px; font-size: 11px; padding: 0 5px; gap: 4px; }
+  .slimBar .projSwitcher { grid-column: 1; height: 24px; padding: 0 5px; gap: 4px; }
+  .slimBar .projSwitcher select { width: 100%; font-size: 12px; padding: 0; max-width: none; }
+  .slimBar .gwSelect { grid-row: 2; }
   .slimBar .barDivider { grid-area: 1 / 2 / 3 / 3; height: 24px; }
-  .slimBar .barMeta { grid-area: 1 / 3 / 3 / 4; font-size: 12px; }
-  .slimBar .btn { grid-row: 1 / 3; grid-column: 4; padding-inline: 4px; gap: 4px; font-size: 12px; }
+  .slimBar .barMeta { grid-area: 1 / 3; text-align: center; font-size: 12px; }
+  .slimBar .btn { grid-area: 1 / 3 / 3 / 4; padding-inline: 4px; gap: 4px; font-size: 12px; }
+  .slimBar .barMeta + .btn { grid-row: 2; height: 24px; }
+  .stepExecList li { column-gap: 8px; }
   .sheetHead, .sheetContent, .sheetFoot, .orderToolbar { padding-inline: 14px; }
   .sheetHead h3 { font-size: 14px; }
   .sheetContent .metaStrip { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -778,13 +822,13 @@ svg.ico { flex: none; vertical-align: middle; }
   line-height: 18px; white-space: nowrap;
 }
 .studioRoot .sTag .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
-.studioRoot .blue { color: var(--cobalt); background: var(--cobaltTint); }
-.studioRoot .green { color: var(--sage); background: var(--sageTint); }
+.studioRoot .blue, .studioRoot .sTag.cobalt { color: var(--cobalt); background: var(--cobaltTint); }
+.studioRoot .green, .studioRoot .sTag.sage { color: var(--sage); background: var(--sageTint); }
 .studioRoot .orange { color: var(--brass); background: var(--brassTint); }
 .studioRoot .purple { color: #543D99; background: #EFEBF9; }
 .studioRoot .teal { color: #0F6A63; background: #E3F3F1; }
 .studioRoot .gray { color: var(--muted); background: #E8ECEF; }
-.studioRoot .red { color: var(--rust); background: var(--rustTint); }
+.studioRoot .red, .studioRoot .sTag.rust { color: var(--rust); background: var(--rustTint); }
 
 .studioRoot .glyph {
   width: 34px; height: 34px; border-radius: 4px; display: inline-grid; place-items: center; flex: none;
@@ -868,8 +912,21 @@ svg.ico { flex: none; vertical-align: middle; }
 }
 .studioRoot .search input { width: 100%; min-width: 0; outline: none; border: none; font-size: 12.5px; background: none; }
 
+/* Gateway profiles and mounted device controls */
+.gwCaps { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 12px; }
+.tag.muted[data-capability] { color: var(--muted); background: var(--canvas); }
+.gwDeviceTable [data-device-fault] { white-space: nowrap; justify-self: start; }
+@container (min-width: 721px) {
+  .gwDeviceTable th:first-child { width: 20%; }
+  .gwDeviceTable th:nth-child(2) { width: 11%; }
+  .gwDeviceTable th:nth-child(3) { width: 24%; }
+  .gwDeviceTable th:nth-child(4), .gwDeviceTable th:last-child { width: 106px; }
+  .gwDeviceTable :is(th, td):last-child { text-align: right; }
+}
+
 /* Studio Tables (Template Catalog & Legacy 53 Map) */
-.studioRoot .tableCard { overflow: hidden; }
+.studioRoot .tableCard { overflow: hidden; container-type: inline-size; }
+.studioRoot .tableCard .cardTitle > .row { flex-wrap: wrap; }
 .studioRoot .scroll { overflow: auto; }
 .studioRoot table.sTable { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
 .studioRoot table.sTable th {
@@ -882,7 +939,17 @@ svg.ico { flex: none; vertical-align: middle; }
 .studioRoot table.sTable th:last-child, .studioRoot table.sTable td:last-child { text-align: right; white-space: nowrap; }
 .studioRoot table.sTable tr:last-child td { border-bottom: none; }
 .studioRoot table.sTable tbody tr:hover td { background: #F5F7FA; }
-.studioRoot .nameCell { white-space: normal; text-align: left; gap: 10px; }
+.studioRoot [data-section="receiving-mode-bindings"] th:first-child { width: 30%; }
+.studioRoot [data-section="receiving-mode-bindings"] th:nth-child(3) { width: 27%; }
+.studioRoot .tableCard[data-section] .sTable td { padding-block: 9px; }
+.studioRoot .modeName { gap: 6px; }
+.studioRoot select:is([data-receiving-mode], [data-matrix-template]) {
+  width: 100%; min-width: 0; max-width: 400px; height: 32px; padding: 0 9px;
+  background: var(--white); border: 1px solid var(--rule); border-radius: 4px;
+  font: inherit; color: var(--ink); cursor: pointer;
+}
+.studioRoot select:is([data-receiving-mode], [data-matrix-template]):hover { border-color: var(--cobalt); }
+.studioRoot .nameCell { white-space: normal; text-align: left; gap: 10px; overflow-wrap: anywhere; }
 .studioRoot .nameCell:hover b { color: var(--cobalt); }
 .studioRoot .startBlank {
   width: calc(100% - 36px); margin: 0 18px 18px;
@@ -894,6 +961,43 @@ svg.ico { flex: none; vertical-align: middle; }
 .studioRoot .startBlank b { font-size: 15px; color: var(--cobalt); }
 .studioRoot .startBlank span:last-child { font-size: 13px; color: var(--muted); }
 .studioRoot .empty { display: grid; place-items: center; gap: 10px; padding: 36px 16px; color: var(--muted); text-align: center; }
+
+/* Project gateway compatibility and the compact publish check */
+.studioRoot .gwMatrixPicker { max-width: 100%; font-size: 13px; white-space: nowrap; color: var(--inkSub); }
+.studioRoot .gwMatrixPicker select { width: 280px; }
+.studioRoot .gwMatrix .sTable th:first-child { width: 22%; }
+.studioRoot .gwMatrix .sTable td:first-child { overflow-wrap: anywhere; }
+.studioRoot .gwMatrix .sTable :is(th, td):last-child { width: 40%; text-align: left; white-space: normal; }
+.gwFit, .gwPreflightRow {
+  display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center;
+  justify-items: start; gap: 8px; overflow-wrap: anywhere;
+}
+.gwFitReason { font-size: 12px; color: var(--inkSub); }
+.gwPreflight { margin: 12px 0 16px; border: 1px solid var(--rule); border-radius: 4px; background: var(--white); }
+.gwPreflight h4 { padding: 8px 12px; font-size: 13px; background: var(--paper); }
+.gwPreflightRow {
+  grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1.6fr); padding: 8px 12px;
+  border-top: 1px solid var(--ruleSoft); font-size: 12px;
+}
+.gwPreflightRow strong { font-weight: 500; }
+@container (max-width: 880px) {
+  .studioRoot .tableCard :is(table, tbody, tr) { display: block; }
+  .studioRoot .tableCard thead { display: none; }
+  .studioRoot .tableCard tr { border-top: 1px solid var(--rule); padding: 10px 16px; }
+  .studioRoot .tableCard table.sTable td[data-title] {
+    display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; justify-items: start;
+    width: 100%; padding: 4px 0; border: 0; text-align: left; white-space: normal; gap: 8px;
+  }
+  .studioRoot .tableCard td::before { content: attr(data-title); font-size: 12px; color: var(--muted); }
+  .studioRoot .tableCard .endRow { flex-wrap: wrap; justify-content: start; }
+}
+@container (max-width: 520px) {
+  .gwFit { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media (max-width: 530px) {
+  .gwPreflightRow { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+  .gwPreflightRow .gwFitReason { grid-column: 1 / -1; }
+}
 
 /* ==========================================================================
    FULL-VIEWPORT 3-ENGINE STUDIO (Flowable + LiteFlow + AMIS)
@@ -2361,6 +2465,19 @@ const INITIAL_PLUGINS = [
     ],
     components: [
       {
+        id: 'cmp_lpr_cap_router', name: '车牌识别三态路由', kind: 'switch', icon: 'GitBranch',
+        description: '按当前网关 LPR 能力切换自动识别、手工核验与故障审批',
+        paramsSchema: [{ key: 'strictPlate', label: '车牌不符触发告警', type: 'boolean', defaultValue: true }]
+      },
+      {
+        id: 'cmp_manual_plate_photo', name: '手工车牌与车头照核验', kind: 'common', icon: 'Camera',
+        description: '未配置车牌识别时，核验手工登记的车牌与车头影像', paramsSchema: []
+      },
+      {
+        id: 'cmp_lpr_fault_escalate', name: '车牌识别故障上报', kind: 'common', icon: 'TriangleAlert',
+        description: '识别设备离线时返回 DEVICE_FAULT，保留故障快照并转人工审批', paramsSchema: []
+      },
+      {
         id: 'cmp_lpr_match',
         name: '车牌识别一致性核验',
         kind: 'common',
@@ -2454,6 +2571,14 @@ const INITIAL_PLUGINS = [
         description: '展示实时重量、稳态锁定指示与 30 秒波动曲线',
         previewBadge: '称重插件 V2.4',
         defaultProps: { showCurve: true, stage: 'gross' }
+      },
+      {
+        id: 'plugin:plate-capture',
+        name: '智能车牌采集组件',
+        icon: 'ScanLine',
+        description: '按网关 LPR 三态能力自动切换识别/手工降级/故障审批态',
+        previewBadge: '三态自适应 V2.4',
+        defaultProps: { requirePhotoOnDegrade: true }
       },
       {
         id: 'plugin:dual-camera',
@@ -2656,6 +2781,10 @@ const INITIAL_PLUGINS = [
       }
     ],
     components: [
+      {
+        id: 'cmp_mobile_qty', name: '现场验收数量核算', kind: 'common', icon: 'Calculator',
+        description: '按实收数量或件数与理论单件重折算，扣减后按物料计价单位锁量', paramsSchema: []
+      },
       {
         id: 'cmp_form_validate',
         name: '表单必填服务端校验',
@@ -3090,7 +3219,7 @@ function createInitialTemplates(site) {
     chain_weigh_in: {
       id: 'chain_weigh_in', name: '进场毛重采集与告警链',
       items: [
-        { uid: 'ci_1', type: 'node', compId: 'cmp_lpr_match', enabled: true, params: { strictPlate: true } },
+        { uid: 'ci_1', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
         {
           uid: 'ci_2', type: 'when', label: '稳态读数与抓拍并行',
           children: [
@@ -3115,6 +3244,7 @@ function createInitialTemplates(site) {
     chain_weigh_out: {
       id: 'chain_weigh_out', name: '出场皮重采集链',
       items: [
+        { uid: 'ci_o0', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
         {
           uid: 'ci_o1', type: 'when', label: '皮重与出场留证并行',
           children: [
@@ -3164,6 +3294,7 @@ function createInitialTemplates(site) {
 
   const mixTpl = {
     key: 'mix',
+    requiredCaps: ['SCALE'], optionalCaps: ['LPR', 'DUAL_CAMERA', 'BARRIER'],
     name: '商品混凝土收货',
     orderKey: 'mix',
     isExample: true,
@@ -3191,6 +3322,7 @@ function createInitialTemplates(site) {
   // Inspection example (fuses V1's famous Slump >= 180 conditional gate + 480kg residual deduction onto V2's 2D BPMN + LiteFlow!)
   const inspTpl = {
     key: 'inspection',
+    requiredCaps: ['SCALE'], optionalCaps: ['LPR', 'DUAL_CAMERA', 'BARRIER'],
     name: '混凝土加检收货',
     orderKey: 'mix',
     isExample: true,
@@ -3293,6 +3425,7 @@ function createInitialTemplates(site) {
 
   const steelTpl = {
     key: 'steel',
+    requiredCaps: ['SCALE'], optionalCaps: ['LPR', 'DUAL_CAMERA', 'BARRIER'],
     name: '螺纹钢筋收货',
     orderKey: 'steel',
     isExample: true,
@@ -3343,7 +3476,7 @@ function createInitialTemplates(site) {
       chain_weigh_in: {
         id: 'chain_weigh_in', name: '钢筋进场称重链',
         items: [
-          { uid: 'si_1', type: 'node', compId: 'cmp_lpr_match', enabled: true, params: { strictPlate: true } },
+          { uid: 'si_1', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
           {
             uid: 'si_2', type: 'when', label: '称重抓拍并行',
             children: [
@@ -3366,6 +3499,7 @@ function createInitialTemplates(site) {
       chain_weigh_out: {
         id: 'chain_weigh_out', name: '空车皮重采集链',
         items: [
+          { uid: 'si_o0', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
           { uid: 'si_o1', type: 'node', compId: 'cmp_stable_weight', enabled: true, params: { stableSeconds: 3, maxDriftKg: 10 } },
           { uid: 'si_o2', type: 'node', compId: 'cmp_dual_capture', enabled: true, params: { proofMode: '双向抓拍' } }
         ]
@@ -3442,6 +3576,7 @@ function createInitialTemplates(site) {
 
   const returnTpl = {
     key: 'return',
+    requiredCaps: ['SCALE'], optionalCaps: ['LPR', 'DUAL_CAMERA', 'BARRIER'],
     name: '周材退租离场',
     orderKey: 'return',
     isExample: true,
@@ -3489,6 +3624,7 @@ function createInitialTemplates(site) {
       chain_return_weigh: {
         id: 'chain_return_weigh', name: '退租离场称重链',
         items: [
+          { uid: 'ri_w0', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
           {
             uid: 'ri_w1', type: 'when', label: '离场称重抓拍并行',
             children: [
@@ -3533,8 +3669,101 @@ function createInitialTemplates(site) {
     ]
   };
 
-  const out = { mix: mixTpl, inspection: inspTpl, steel: steelTpl, return: returnTpl };
-  return out;
+  const mobileWorkbench = primaryLabel => ({
+    showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+    showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+    layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true, primaryLabel
+  });
+  const mobileChain = (id, name, requireUnloadCheck) => ({
+    id, name, items: [
+      { uid: id + '_check', type: 'node', compId: 'cmp_form_validate', enabled: true, params: { requireUnloadCheck } },
+      { uid: id + '_qty', type: 'node', compId: 'cmp_mobile_qty', enabled: true, params: {} }
+    ]
+  });
+  const mobileSign = uid => ({
+    uid, source: 'plugin', type: 'plugin:e-sign', pluginId: 'libra-plugin-site-matters', name: 'eSign',
+    label: '电子手写签字板', required: true, width: 'full', props: { signerRole: '交货人 / 现场验收人' }
+  });
+  const mobileCount = {
+    key: 'mobile_count', name: '移动人工点数验收', orderKey: 'steel',
+    requiredCaps: [], optionalCaps: ['CAMERA'],
+    isExample: true, version: 1, publishedAt: '2026-12-15 10:00',
+    summary: '非称重模板：无地磅硬依赖，支持手机/无网关点验件数、理重折算与双签确认',
+    pluginPins: { 'libra-plugin-site-matters': '1.1.0' },
+    flow: {
+      nodes: [
+        { id: 'n_start', type: 'start', label: '现场到货登记', x: 24, y: 58 },
+        { id: 'n_count', type: 'task', label: '现场点数核单', x: 204, y: 40, capabilityId: 'cap_custom_form',
+          chainId: 'chain_mc_count', pageId: 'page_mc_count', actionLabel: '确认点数并拍照' },
+        { id: 'n_confirm', type: 'task', label: '确认数量签认', x: 446, y: 40, capabilityId: 'cap_custom_form',
+          chainId: 'chain_mc_confirm', pageId: 'page_mc_confirm', actionLabel: '锁定点数确定量' },
+        { id: 'n_end', type: 'end', label: '锁定确定量', x: 688, y: 58, endAction: 'lock_qty' }
+      ],
+      edges: [
+        { id: 'mc1', from: 'n_start', to: 'n_count', conditionCode: '', label: '预留额度' },
+        { id: 'mc2', from: 'n_count', to: 'n_confirm', conditionCode: 'PASS', label: '点数完成' },
+        { id: 'mc3', from: 'n_confirm', to: 'n_end', conditionCode: 'PASS', label: '双签确认' }
+      ]
+    },
+    chains: {
+      chain_mc_count: mobileChain('chain_mc_count', '现场点数与理重折算', false),
+      chain_mc_confirm: mobileChain('chain_mc_confirm', '复核理重与签认锁量', true)
+    },
+    pages: {
+      page_mc_count: {
+        id: 'page_mc_count', name: '现场点数核单', pageKind: 'amis-form', workbench: mobileWorkbench('确认点数并拍照'),
+        blocks: [
+          { uid: 'mc_pieces', source: 'amis', type: 'input-number', name: 'countedPieces', label: '实点件数', unit: '件', min: 1, step: 1, required: true, width: 'half' },
+          { uid: 'mc_weight', source: 'amis', type: 'input-number', name: 'unitWeightKg', label: '理论单件重', unit: 'kg', required: true, width: 'half' },
+          { uid: 'mc_calc', source: 'amis', type: 'alert', label: '理重折算', level: 'info', text: '${chain.formulaText}', width: 'full' },
+          { uid: 'mc_note', source: 'amis', type: 'textarea', name: 'sitePhotoNote', label: '现场拍照核验说明', placeholder: '记录包装、件数、批号与现场照片核对结果', width: 'full' }
+        ]
+      },
+      page_mc_confirm: {
+        id: 'page_mc_confirm', name: '确认数量签认', pageKind: 'hybrid', workbench: mobileWorkbench('锁定点数确定量'),
+        blocks: [
+          { uid: 'mc_result', source: 'amis', type: 'alert', label: '确认数量', level: 'info', text: '${material.name} · ${chain.formulaText}', width: 'full' },
+          { uid: 'mc_check', source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已复核现场件数、理论单件重和折算数量', required: true, defaultValue: false, width: 'full' },
+          mobileSign('mc_sign')
+        ]
+      }
+    },
+    history: [{ version: 1, publishedAt: '2026-12-15 10:00', note: '首版发布：现场点数、理重折算与双签锁量' }]
+  };
+  const mobileDirect = {
+    key: 'mobile_direct', name: '移动拍照直收签认', orderKey: 'mix',
+    requiredCaps: [], optionalCaps: ['CAMERA'],
+    isExample: true, version: 1, publishedAt: '2026-12-15 10:00',
+    summary: '非称重模板：零星辅材与无磅工地现场拍照核单直收，无需地磅网关',
+    pluginPins: { 'libra-plugin-site-matters': '1.1.0' },
+    flow: {
+      nodes: [
+        { id: 'n_start', type: 'start', label: '现场到货登记', x: 24, y: 58 },
+        { id: 'n_direct', type: 'task', label: '现场拍照直收', x: 204, y: 40, capabilityId: 'cap_custom_form',
+          chainId: 'chain_md_direct', pageId: 'page_md_direct', actionLabel: '确认直收并锁量' },
+        { id: 'n_end', type: 'end', label: '锁定确定量', x: 446, y: 58, endAction: 'lock_qty' }
+      ],
+      edges: [
+        { id: 'md1', from: 'n_start', to: 'n_direct', conditionCode: '', label: '预留额度' },
+        { id: 'md2', from: 'n_direct', to: 'n_end', conditionCode: 'PASS', label: '签认完成' }
+      ]
+    },
+    chains: { chain_md_direct: mobileChain('chain_md_direct', '现场直收核单与锁量', true) },
+    pages: {
+      page_md_direct: {
+        id: 'page_md_direct', name: '现场拍照直收', pageKind: 'hybrid', workbench: mobileWorkbench('确认直收并锁量'),
+        blocks: [
+          { uid: 'md_hint', source: 'amis', type: 'alert', label: '直收提示', level: 'info', text: '请拍摄现场实物与随车单，按 ${material.unit} 填写实收数量并双签确认。', width: 'full' },
+          { uid: 'md_qty', source: 'amis', type: 'input-number', name: 'directQty', label: '实收数量', binding: '${receipt.declared}', required: true, width: 'full' },
+          { uid: 'md_note', source: 'amis', type: 'textarea', name: 'photoEvidence', label: '现场影像与随车单备注', placeholder: '记录随车单编号及现场照片核对结果', width: 'full' },
+          { uid: 'md_check', source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已核对现场实物、影像与实收数量', required: true, defaultValue: false, width: 'full' },
+          mobileSign('md_sign')
+        ]
+      }
+    },
+    history: [{ version: 1, publishedAt: '2026-12-15 10:00', note: '首版发布：移动拍照核单与直收签认' }]
+  };
+  return { mix: mixTpl, inspection: inspTpl, steel: steelTpl, return: returnTpl, mobile_count: mobileCount, mobile_direct: mobileDirect };
 }
 
 
@@ -3673,12 +3902,11 @@ function computeQuota(orderKey) {
   const o = ORDERS[orderKey] || ORDERS.mix;
   let used = o.base || 0;
   let held = 0;
-  for (const r of (state.receipts || [])) {
-    const ord = getOrder(r.orderId);
-    const mat = ord ? getMaterial(ord.materialId) : null;
-    if (!mat || mat.templateKey !== orderKey) continue;
-    if (r.step === 4 && r.lockedQty != null) used += r.lockedQty;
-    else if (r.step < 4) held += (r.declared || 0);
+  for (const r of getProjectReceipts()) {
+    // Converting a receipt cannot move its reservation to the new template's example order.
+    if ((r.quotaOrderKey ?? getReceiptTemplate(r)?.orderKey) !== orderKey) continue;
+    if (r.lockedQty != null) used += r.lockedQty;
+    else if (!isReceiptDone(r)) held += (r.declared || 0);
   }
   return { used, held, left: o.planned - used - held, total: o.planned };
 }
@@ -3723,14 +3951,15 @@ function updateAmisField(fieldName, val, previewOnly) {
 }
 
 function signWidgetField(fieldName, previewOnly) {
-  const sig = `${state.userName} / 司机王师傅 已签`;
+  const rec = !previewOnly && getReceiptById(state.activeReceiptId);
+  const mobile = rec && getReceivingMode(rec.receivingMode).kind === 'non_weighing';
+  const sig = `${state.userName} / ${mobile ? '现场交货人' : '司机王师傅'} 已签`;
   if (previewOnly) {
     state.amisPreviewValues[fieldName] = sig;
     render();
     toast('预览画布已模拟手写签字存证');
     return;
   }
-  const rec = typeof getReceiptById === 'function' ? getReceiptById(state.activeReceiptId) : null;
   if (!rec) return;
   rec.formValues = rec.formValues || {};
   rec.formValues[fieldName] = sig;
@@ -3740,13 +3969,18 @@ function signWidgetField(fieldName, previewOnly) {
 }
 
 function zoomCamera(camKey, isRear, at) {
-  openModal(isRear ? '车尾与车厢俯拍监控 CAM-02' : '车头全景监控 CAM-01',
+  const caps = getGatewayCapabilities();
+  if (!caps.cameraChannels) return toast('当前无在线监控，请使用手机拍照留证');
+  const single = caps.cameraChannels === 1;
+  if (single) isRear = false;
+  const label = single ? '单路监控' : isRear ? 'CAM-02' : 'CAM-01';
+  openModal(single ? `${caps.station} · 单路监控` : isRear ? '车尾与车厢俯拍监控 CAM-02' : '车头全景监控 CAM-01',
     `<div class="camTile zoomCam ${camKey} ${isRear ? 'rear' : ''}">
       <span class="photo"></span>
-      <span class="camTag"><i class="liveDot"></i>${isRear ? 'CAM-02 实时高清' : 'CAM-01 实时高清'}</span>
-      <span class="camStamp">${TODAY} ${at || clockNow()}</span>
+      <span class="camTag"><i class="liveDot"></i>${label} 实时高清</span>
+      <span class="camStamp">${TODAY} ${h(at || clockNow())}</span>
     </div>`,
-    `<button type="button" class="btn" onclick="zoomCamera('${camKey}', ${!isRear})">${ico('ArrowLeftRight', 14)}切换视角</button>
+    `${single ? '' : `<button type="button" class="btn" onclick="zoomCamera('${camKey}', ${!isRear})">${ico('ArrowLeftRight', 14)}切换视角</button>`}
      <button type="button" class="btn primary" onclick="closeModal()">关闭监控放大</button>`,
     true
   );
@@ -3905,7 +4139,14 @@ function buildAmisRuntimeContext(input = {}) {
 
   const liveTpl = !input.tpl && live && typeof getReceiptTemplate === 'function' && getReceiptTemplate(live);
   const studio = !input.tpl && !liveTpl && typeof amisContext === 'function' ? amisContext() : {};
-  const tpl = input.tpl || liveTpl || studio.tpl;
+  const tpl = input.tpl || liveTpl || studio.tpl ||
+    (rec.orderId && typeof getReceiptTemplate === 'function' && getReceiptTemplate(rec));
+  const evaluation = typeof evaluateGatewayForTemplate === 'function' && typeof getGatewayCapabilities === 'function'
+    ? evaluateGatewayForTemplate(tpl, session?.activeGatewayId) : null;
+  const capabilities = evaluation?.caps;
+  const gateway = capabilities && {
+    id: capabilities.gatewayId, station: capabilities.station, isMobile: capabilities.isMobile, capabilities, evaluation
+  };
   const steps = input.steps || (tpl?.flow?.edges && typeof getWorkbenchSteps === 'function'
     ? getWorkbenchSteps(tpl) : tpl?.flow?.nodes?.filter(n => n.type === 'task') || []);
   const activeNode = steps[rec.step ?? 0];
@@ -3918,7 +4159,7 @@ function buildAmisRuntimeContext(input = {}) {
   const formValues = input.formValues ?? (live ? rec.formValues : session?.amisPreviewValues) ?? {};
   const staticData = page.staticData || {};
   const blocks = typeof allAmisBlocks === 'function' ? allAmisBlocks(page) : page.blocks || [];
-  const orderKey = tpl?.orderKey ?? input.orderKey ?? mat?.templateKey;
+  const orderKey = tpl?.orderKey ?? input.orderKey ?? 'mix';
   const sample = typeof getOrderOrDefault === 'function' ? getOrderOrDefault(orderKey) : {};
   const gross = Number(rec.gross ?? rec.grossKg ?? sample.gross ?? prj.scaleIdleKg ?? 0);
   const tare = Number(rec.tare ?? rec.tareKg ?? sample.tare ?? 0);
@@ -3930,8 +4171,12 @@ function buildAmisRuntimeContext(input = {}) {
     stationShort: prj.stationShort || prj.station, gatewayId: prj.gatewayId, alarmPolicy: prj.alarmPolicy,
     operator: prj.operator ?? session?.userName ?? prj.manager, weightKg: prj.weightKg ?? prj.scaleIdleKg ?? gross
   };
+  const orderMode = ord.receivingMode || 'weighbridge_std';
+  const receiptMode = rec.receivingMode || orderMode;
+  const receivingModeLabel = modeId => typeof getReceivingMode === 'function' ? getReceivingMode(modeId).label : modeId;
   const order = {
     id: ord.id || rec.orderId || sample.code, sitePart: ord.sitePart ?? sample.note,
+    receivingMode: orderMode, receivingModeLabel: receivingModeLabel(orderMode),
     plannedQty: ord.plannedQty ?? sample.planned ?? 0, receivedQty: ord.receivedQty ?? sample.base ?? 0,
     expectedDate: ord.expectedDate ?? (typeof DAY === 'string' ? DAY : '')
   };
@@ -3944,7 +4189,8 @@ function buildAmisRuntimeContext(input = {}) {
   const id = rec.id || 'REC-PREVIEW';
   const plate = rec.plate || (camKey === 'steel' ? '浙A·9H561' : '浙A·6K327');
   const receipt = {
-    id, plate, grossKg: gross, tareKg: tare, netKg, captures: rec.captures ?? 0,
+    id, plate, declared: ship, grossKg: gross, tareKg: tare, netKg, captures: rec.captures ?? 0,
+    receivingMode: receiptMode, receivingModeLabel: receivingModeLabel(receiptMode),
     stepLabel: rec.stepLabel || activeNode?.label || node?.label || '进场称重',
     frontPhotoUrl: `libra://camera/${camKey}/front`, rearPhotoUrl: `libra://camera/${camKey}/rear`,
     deliveryNoteImg: buildDeliveryNoteDataUri({
@@ -3956,18 +4202,20 @@ function buildAmisRuntimeContext(input = {}) {
 
   const stage = node?.capabilityId === 'cap_weigh_tare' ? 'tare' : 'gross';
   const result = chain && typeof executeLiteFlowChain === 'function'
-    ? executeLiteFlowChain(chain, { orderKey, gross, tare, ship, stage, formValues })
+    ? executeLiteFlowChain(chain, { orderKey, gross, tare, ship, stage, formValues, gateway,
+        plate, captures: receipt.captures, material: mat || material, deduct: rec.deduct })
     : typeof computeTemplateQuantity === 'function' ? computeTemplateQuantity(tpl, gross, tare, ship, formValues) : {};
   const outputs = {
-    resultCode: result.resultCode ?? 'PASS', netKg: result.net ?? netKg,
+    resultCode: evaluation?.status === 'fault' ? 'DEVICE_FAULT' : evaluation?.status === 'blocked' ? 'BLOCKED' : result.resultCode ?? 'PASS',
+    netKg: result.net ?? netKg,
     computedQty: result.computedQty ?? result.value ?? netKg / material.density,
     diffPct: result.diffPct ?? result.deviation ?? 0, tolerance: result.tolerance ?? contract?.tolerancePct ?? 2,
     formulaText: result.formulaText || `${gross} kg − ${tare} kg = ${netKg} kg`,
     proofMode: result.proofMode ?? '双向抓拍', slumpMm: Number(result.slumpMm ?? formValues.slumpMm ?? 175)
   };
   const initData = { ...staticData, projectId: project.id, projectName: project.shortName,
-    station: project.stationShort, operator: project.operator, weightKg: project.weightKg };
-  const sections = { receipt, order, material, supplier, chain: outputs, form: { ...formValues }, data: initData, project };
+    station: gateway?.station || project.stationShort, operator: project.operator, weightKg: project.weightKg };
+  const sections = { receipt, order, material, supplier, chain: outputs, form: { ...formValues }, data: initData, project, gateway };
   // Match the controls' initial display without recording untouched defaults as submitted form values.
   const defaults = Object.fromEntries(blocks.filter(b => b.name && b.defaultValue != null).map(b => [b.name, b.defaultValue]));
   const data = { ...defaults, ...initData, ...formValues, ...sections };
@@ -3984,11 +4232,14 @@ function buildAmisRuntimeContext(input = {}) {
     { id: 'receipt', label: '当前过磅单与抓拍影像', icon: 'Truck', vars: vars({
       'receipt.frontPhotoUrl': '车头抓拍全景图', 'receipt.rearPhotoUrl': '车尾抓拍俯拍图',
       'receipt.deliveryNoteImg': '随车送货单扫描件', 'receipt.eSignImg': '司机电子签名图',
+      'receipt.receivingMode': '本次收货方式编码', 'receipt.receivingModeLabel': '本次收货方式',
+      'receipt.declared': '申报数量',
       'receipt.id': '过磅单编号', 'receipt.plate': '车牌号', 'receipt.grossKg': '毛重 (kg)',
       'receipt.tareKg': '皮重 (kg)', 'receipt.netKg': '净重 (kg)', 'receipt.captures': '抓拍组数', 'receipt.stepLabel': '当前作业步骤'
     }) },
     { id: 'order', label: '关联要货订单与物料', icon: 'ClipboardList', vars: vars({
       'order.id': '要货订单编号', 'order.sitePart': '施工部位', 'order.remainingQty': '订单剩余可收量',
+      'order.receivingMode': '订单收货方式编码', 'order.receivingModeLabel': '订单收货方式',
       'order.plannedQty': '计划数量', 'order.receivedQty': '已收数量', 'order.expectedDate': '预计到货日期',
       'material.name': '物料名称', 'material.spec': '物料规格', 'material.unit': '计量单位', 'material.density': '换算密度',
       'supplier.name': '供应商名称', 'supplier.shortName': '供应商简称'
@@ -4003,12 +4254,17 @@ function buildAmisRuntimeContext(input = {}) {
     ] },
     { id: 'project', label: '项目与值班环境', icon: 'HardHat', vars: vars({
       'project.id': '项目编号', 'project.name': '项目名称', 'project.shortName': '项目简称',
-      'project.station': '磅房名称', 'project.stationShort': '磅房简称', 'project.gatewayId': '网关编号',
+      'project.station': '磅房名称', 'project.stationShort': '磅房简称', 'project.gatewayId': '项目默认网关',
+      'gateway.id': '当前网关编号', 'gateway.station': '当前作业点', 'gateway.isMobile': '无网关移动态',
+      'gateway.capabilities.SCALE': '地磅状态', 'gateway.capabilities.LPR': '车牌识别状态',
+      'gateway.capabilities.CAMERA': '监控状态', 'gateway.capabilities.cameraChannels': '监控在线路数',
+      'gateway.capabilities.BARRIER': '道闸状态', 'gateway.evaluation.degradeMode': '网关运行模式',
+      'gateway.evaluation.label': '模板适配结论',
       'project.alarmPolicy': '告警策略', 'project.operator': '值班人员', 'project.weightKg': '地磅读数 (kg)'
     }) }
   ];
   const snapshot = JSON.parse(JSON.stringify(sections, amisPreviewJsonValue));
-  return { data, groups, snapshot };
+  return { data, groups, snapshot, gateway };
 }
 
 
@@ -4103,6 +4359,7 @@ const QTY_COMPS = new Set(['cmp_net_weight', 'cmp_density_calc', 'cmp_rebar_ton_
 
 function templateNeedsVehicle(tpl) {
   if (!tpl) return false;
+  if (tpl.requiredCaps?.length === 0) return false;
   if (tpl.orderKey && ORDERS[tpl.orderKey]) return true;
   if ((tpl.flow?.nodes || []).some(n => VEHICLE_CAPS.has(n.capabilityId))) return true;
   for (const pg of Object.values(tpl.pages || {})) {
@@ -4122,11 +4379,66 @@ function templateHasWeighing(tpl) {
   return false;
 }
 
+function getTemplateHardwareReqs(tpl) {
+  const { requiredCaps, optionalCaps } = tpl || {};
+  if (Array.isArray(requiredCaps) && Array.isArray(optionalCaps)) return { requiredCaps, optionalCaps };
+  const weighing = templateHasWeighing(tpl);
+  return {
+    requiredCaps: Array.isArray(requiredCaps) ? requiredCaps : weighing ? ['SCALE'] : [],
+    optionalCaps: Array.isArray(optionalCaps) ? optionalCaps : weighing ? ['LPR', 'DUAL_CAMERA', 'BARRIER'] : ['CAMERA']
+  };
+}
+
+function evaluateGatewayForTemplate(tpl, gatewayId = state.activeGatewayId) {
+  const caps = getGatewayCapabilities(gatewayId);
+  const { requiredCaps, optionalCaps } = getTemplateHardwareReqs(tpl);
+  const result = (status, degradeMode, label, reasons = []) => ({ status, degradeMode, label, reasons, caps });
+  const names = { SCALE: '地磅', LPR: '车牌识别', DUAL_CAMERA: '双路监控', CAMERA: '监控', BARRIER: '道闸' };
+  const statusOf = key => key === 'DUAL_CAMERA'
+    ? (caps.CAMERA === 'OFFLINE' ? 'OFFLINE' : caps.cameraChannels >= 2 ? 'ONLINE' : 'UNCONFIGURED')
+    : caps[key] || 'UNCONFIGURED';
+  const missing = requiredCaps.filter(key => statusOf(key) === 'UNCONFIGURED');
+  if (missing.length) {
+    return result('blocked', 'BLOCKED', '不可用（缺必选硬件）', missing.map(key =>
+      `缺少必选${names[key] || '设备'} ${key}，请切换物理磅房网关或改用非称重模板`));
+  }
+  const offline = requiredCaps.filter(key => statusOf(key) === 'OFFLINE');
+  if (offline.length) {
+    return result('fault', 'FAULT_DEGRADED', '必选设备故障', offline.map(key =>
+      `必选${names[key] || '设备'} ${key} 离线，暂停作业并转人工复核`));
+  }
+  if (!requiredCaps.length) {
+    return result('full', caps.isMobile ? 'MOBILE' : 'FULL', caps.isMobile ? '移动态可用' : '完整可用');
+  }
+  const checkPlate = optionalCaps.includes('LPR');
+  const dual = optionalCaps.includes('DUAL_CAMERA');
+  const checkCamera = dual || optionalCaps.includes('CAMERA');
+  const faults = [];
+  if (checkPlate && caps.LPR === 'OFFLINE') faults.push('已配置 LPR 离线，车牌防作弊核验失效');
+  if (checkCamera && caps.CAMERA === 'OFFLINE') faults.push('已配置 CAMERA 全部离线，影像防作弊留证中断');
+  if (faults.length) return result('fault', 'FAULT_DEGRADED', '设备离线告警（禁止静默降级）', faults);
+
+  const reasons = [];
+  if (checkPlate && caps.LPR === 'UNCONFIGURED') reasons.push('未配置 LPR：自动降级为手工车牌+车头必拍');
+  if (checkCamera && caps.cameraChannels === 0) reasons.push('未配置监控：自动降级为手机拍照留证');
+  else if (dual && caps.cameraChannels === 1) reasons.push('单路监控：自动降级为单路抓拍');
+  return reasons.length ? result('degraded', 'LEGAL_DEGRADE', '自动降级运行', reasons) : result('full', 'FULL', '完整模式');
+}
+
+function evaluateTemplateGatewayMatrix(tpl, projectId = state.currentProjectId) {
+  const rows = getProjectGateways(projectId).map(gw => ({
+    gatewayId: gw.id, name: gw.name, station: gw.station, ...evaluateGatewayForTemplate(tpl, gw.id)
+  }));
+  rows.push({ gatewayId: 'MOBILE_NONE', name: '无网关 / 移动现场', station: '手机 H5 / 现场巡检',
+    ...evaluateGatewayForTemplate(tpl, 'MOBILE_NONE') });
+  return rows;
+}
+
 function findQuantityChain(tpl) {
   if (!tpl?.chains) return null;
   for (const ch of Object.values(tpl.chains)) {
     const items = flattenChainItems(ch.items);
-    if (items.some(it => ['cmp_density_calc', 'cmp_rebar_ton_calc', 'cmp_impurity_deduct', 'cmp_return_damage_calc'].includes(it.compId))) {
+    if (items.some(it => ['cmp_density_calc', 'cmp_rebar_ton_calc', 'cmp_impurity_deduct', 'cmp_return_damage_calc', 'cmp_mobile_qty'].includes(it.compId))) {
       return ch;
     }
   }
@@ -4335,15 +4647,23 @@ function compileFlowableXml(tpl) {
 }
 
 // ---------- LiteFlow EL Compiler & Unified Execution Engine ----------
+const LPR_ROUTES = {
+  ONLINE: 'cmp_lpr_match',
+  UNCONFIGURED: 'cmp_manual_plate_photo',
+  OFFLINE: 'cmp_lpr_fault_escalate'
+};
+
 function compileLiteFlowEL(chain) {
   if (!chain || !chain.items || !chain.items.length) return '/* 空组件链 */';
+  const component = item => item.compId === 'cmp_lpr_cap_router'
+    ? `SWITCH(${item.compId}).TO(${Object.values(LPR_ROUTES).join(', ')})` : item.compId;
   const parts = [];
   for (const it of chain.items) {
     if (it.type === 'node') {
       if (it.enabled === false) continue;
-      parts.push(it.compId);
+      parts.push(component(it));
     } else if (it.type === 'when') {
-      const active = (it.children || []).filter(c => c.enabled !== false).map(c => c.compId);
+      const active = (it.children || []).filter(c => c.enabled !== false).map(component);
       if (active.length === 1) parts.push(active[0]);
       else if (active.length > 1) parts.push(`WHEN(${active.join(', ')})`);
     } else if (it.type === 'if') {
@@ -4396,8 +4716,29 @@ function getTemplatePolicySummary(tpl) {
   return out;
 }
 
+// LiteFlow, AMIS and final posting share the actual material's conversion factor.
+function calculateMobileQuantity(values = {}, declared, density, deduct = 0) {
+  const pieces = Number(values.countedPieces);
+  const weight = Number(values.unitWeightKg);
+  const direct = Number(values.directQty);
+  const deduction = Math.max(0, Number(deduct) || 0);
+  let qty = Number(declared) || 0;
+  let basis = `申报量 ${qty}`;
+  if (Number.isFinite(direct) && direct > 0) {
+    qty = direct;
+    basis = `实收数量 ${direct}`;
+  } else if (pieces > 0 && weight > 0 && density > 0 && Number.isFinite(pieces * weight)) {
+    qty = pieces * weight / density;
+    basis = `${pieces} 件 × ${weight} kg ÷ ${density}`;
+  }
+  if (deduction) basis += ` − ${deduction}`;
+  return { qty, finalQty: Math.max(0, qty - deduction), basis };
+}
+
 function executeLiteFlowChain(chain, ctx = {}) {
   const order = getOrderOrDefault(ctx.orderKey);
+  const caps = ctx.gateway?.capabilities || ctx.capabilities ||
+    (typeof getGatewayCapabilities === 'function' ? getGatewayCapabilities() : null);
   const gross = Number(ctx.gross ?? order.gross);
   const tare = Number(ctx.tare ?? order.tare);
   const net = Math.max(0, gross - tare);
@@ -4414,7 +4755,7 @@ function executeLiteFlowChain(chain, ctx = {}) {
   let tolerance = 2;
   let exceeded = false;
   let formulaParts = [];
-  let proofMode = '双向抓拍';
+  let proofMode = caps?.cameraChannels === 0 ? '手机拍照留证' : caps?.cameraChannels === 1 ? '单路抓拍' : '双向抓拍';
   let gatePassInfo = null;
   const warnings = [];
 
@@ -4437,6 +4778,27 @@ function executeLiteFlowChain(chain, ctx = {}) {
       entry.output = `订单 ${order.code} 执行中（只读投影有效）`;
     } else if (compId === 'cmp_quota_reserve') {
       entry.output = `额度预留检查通过（上浮容差 ${params.allowOverQuotaPct ?? 0}%）`;
+    } else if (compId === 'cmp_lpr_cap_router') {
+      const status = caps?.LPR || 'ONLINE';
+      const target = LPR_ROUTES[status] || LPR_ROUTES.OFFLINE;
+      entry.output = `LPR=${status} → ${target}`;
+      trace.push(entry);
+      return runSingle(target, params, 'SWITCH');
+    } else if (compId === 'cmp_manual_plate_photo') {
+      const plate = String(ctx.formValues?.manualPlate ?? ctx.plate ?? '').trim();
+      if (!plate || !(ctx.captures > 0)) {
+        resultCode = 'EVIDENCE_REQUIRED';
+        entry.status = 'warn';
+        entry.output = '未配置 LPR，请手工登记车牌并拍摄车头照';
+        warnings.push(entry.output);
+      } else {
+        entry.output = `已核对手工车牌 ${plate} 及车头留证照`;
+      }
+    } else if (compId === 'cmp_lpr_fault_escalate') {
+      resultCode = 'DEVICE_FAULT';
+      entry.status = 'warn';
+      entry.output = 'LPR 离线故障，禁止静默降级，转人工审批复核';
+      warnings.push(entry.output);
     } else if (compId === 'cmp_lpr_match') {
       if (ctx.plateMatch === false && params.strictPlate !== false) {
         entry.status = 'warn';
@@ -4451,8 +4813,8 @@ function executeLiteFlowChain(chain, ctx = {}) {
       const drift = params.maxDriftKg ?? 20;
       entry.output = `地磅连续稳态 ${sec}.2 秒，最大抖动 4 kg ≤ ${drift} kg`;
     } else if (compId === 'cmp_dual_capture') {
-      proofMode = params.proofMode || '双向抓拍';
-      entry.output = `已触发${proofMode}（含网关可信时间戳水印）`;
+      if (!caps || caps.cameraChannels >= 2) proofMode = params.proofMode || '双向抓拍';
+      entry.output = caps?.cameraChannels === 0 ? '使用手机拍照留证' : `已触发${proofMode}（含网关可信时间戳水印）`;
     } else if (compId === 'cmp_weight_limit') {
       const maxW = Number(params.maxWeightKg ?? 45000);
       const reading = ctx.stage === 'tare' ? tare : gross;
@@ -4473,6 +4835,30 @@ function executeLiteFlowChain(chain, ctx = {}) {
     } else if (compId === 'cmp_form_validate') {
       const fv = ctx.formValues || {};
       entry.output = `表单服务端校验通过（采集 ${Object.keys(fv).length} 项记录）`;
+    } else if (compId === 'cmp_mobile_qty') {
+      const material = ctx.material || order;
+      const density = material.density || (material.unit === 'm³' ? 2400 : 1000);
+      const { directQty, countedPieces, unitWeightKg } = ctx.formValues || {};
+      const positive = n => Number.isFinite(Number(n)) && Number(n) > 0;
+      const counting = countedPieces != null || unitWeightKg != null;
+      const validPieces = Number.isSafeInteger(Number(countedPieces)) && Number(countedPieces) > 0;
+      if ((directQty != null && !positive(directQty)) || (counting && (!validPieces || !positive(unitWeightKg)))) {
+        resultCode = 'INVALID_QUANTITY';
+        entry.status = 'warn';
+        entry.output = counting ? '请填写正整数件数及大于零的理论单件重' : '实收数量须大于零';
+        formulaParts.push(entry.output);
+        warnings.push(entry.output);
+        trace.push(entry);
+        return;
+      }
+      const mobile = calculateMobileQuantity(ctx.formValues, ship, density, ctx.deduct);
+      precision = material.precision ?? precision;
+      convertedUnit = material.unit;
+      computedQty = Number(mobile.finalQty.toFixed(precision));
+      const output = `${computedQty.toFixed(precision)} ${convertedUnit}`;
+      entry.output = `${mobile.basis} = ${output}`;
+      formulaParts.push(entry.output);
+      calcSteps.push({ name: label, description: mobile.basis, output });
     } else if (compId === 'cmp_hint_note') {
       entry.output = `已展示作业提醒：${params.text || ''}`;
     } else if (compId === 'cmp_extra_confirm') {
@@ -4596,6 +4982,7 @@ function executeLiteFlowChain(chain, ctx = {}) {
 
   if (chain && chain.items) {
     for (const it of chain.items) {
+      if (['DEVICE_FAULT', 'EVIDENCE_REQUIRED', 'INVALID_QUANTITY'].includes(resultCode)) break;
       if (it.type === 'node') {
         if (it.enabled === false) continue;
         runSingle(it.compId, it.params, 'THEN', it.customName);
@@ -4945,6 +5332,24 @@ function renderCameraPair(orderKey, at = '', oneOnly = false) {
   return `<div class="feeds ${oneOnly ? 'one' : ''}">${one(false, '车头全景')}${oneOnly ? '' : one(true, '车尾全景')}</div>`;
 }
 
+function renderPlateCapture(ctx, caps, requirePhoto = true) {
+  const plate = ctx.liveReceipt?.plate || ctx.amisRuntime?.data?.receipt?.plate || ctx.job?.plate || '';
+  if (caps.LPR === 'ONLINE') {
+    return `<div class="row wrap"><span class="tag sage">${ico('ScanLine', 14)}LPR 自动识别</span>
+      <strong class="plateTag">${h(plate || '等待车辆到场')}</strong></div>`;
+  }
+  const offline = caps.LPR === 'OFFLINE';
+  return `<div class="row wrap">
+    <span class="tag ${offline ? 'rust' : 'brass'}">${ico(offline ? 'TriangleAlert' : 'Pencil', 14)}
+      ${offline ? 'LPR 离线故障 · 须审批' : 'LPR 未配置 · 手工降级'}</span>
+    <label class="field"><span>手工录入车牌</span>
+      <input data-amis-field="manualPlate" value="${h(ctx.formValues?.manualPlate ?? plate)}"
+        placeholder="请登记车牌" oninput="writeAmisInput(this, this.value, ${!!ctx.previewOnly})"></label>
+    ${offline ? '<span class="tag rust" role="alert" style="white-space:normal;height:auto">禁止静默降级，请现场拍照并提交审批复核</span>'
+      : requirePhoto ? '<span class="subSmall">车头必拍，请在提交前抓拍留证</span>' : ''}
+  </div>`;
+}
+
 function renderPluginWidgetHtml(block, ctx) {
   const order = getOrderOrDefault(ctx.orderKey);
   const wDef = getWidgetDef(block.type);
@@ -4958,18 +5363,35 @@ function renderPluginWidgetHtml(block, ctx) {
   const ctr = ctx.liveContract || null;
   const prj = ctx.liveProject || (typeof getActiveProject === 'function' ? getActiveProject() : SITE);
   const camKey = mat ? mat.camKey : (ctx.orderKey === 'steel' ? 'steel' : 'concrete');
+  const gateway = ctx.gateway || ctx.amisRuntime?.gateway;
+  const caps = gateway?.capabilities || getGatewayCapabilities();
+
+  if (block.type === 'plugin:plate-capture') {
+    return `<div class="widgetBox soft">${badgeHtml}${renderPlateCapture(ctx, caps, block.props?.requirePhotoOnDegrade !== false)}</div>`;
+  }
 
   if (block.type === 'plugin:dual-camera') {
-    const showRear = block.props?.showRear !== false && ctx.proofMode !== '车头抓拍';
+    if (!caps.cameraChannels) {
+      const offline = caps.CAMERA === 'OFFLINE';
+      return `<div class="widgetBox soft">${badgeHtml}
+        <div class="row between wrap">
+          <div><span class="tag ${offline ? 'rust' : 'cobalt'}">${ico('Smartphone', 14)}手机拍照留证</span>
+            <p class="subSmall">${offline ? '监控离线故障，过磅须审批复核' : '当前未接入监控，请拍摄现场实物与单据'}</p></div>
+          ${btn('现场拍照', ctx.previewOnly ? "previewWorkbenchAction('capture')" : 'capturePhoto()', 'Camera', 'sm')}
+        </div></div>`;
+    }
+    const singleChannel = caps.cameraChannels === 1;
+    const showRear = !singleChannel && block.props?.showRear !== false && ctx.proofMode !== '车头抓拍';
     const view = showRear ? (ctx.previewOnly ? state.amisCamView : state.camView) || 'dual' : 'front';
     const isSingle = !showRear || view !== 'dual';
     const ts = ctx.at || clockNow();
     return `<div class="widgetBox wbWidgetCam">${badgeHtml}
+      ${singleChannel ? '<span class="tag brass" style="margin-bottom:6px">单路监控降级运行</span>' : ''}
       <div class="wbCamPair ${isSingle ? 'single' : ''}">
         ${view !== 'rear' ? `
           <button type="button" class="camTile ${camKey}" onclick="zoomCamera('${camKey}', false, '${ts}')">
             <span class="photo"></span>
-            <span class="camTag"><i class="liveDot"></i>CAM-01 车头全景</span>
+            <span class="camTag"><i class="liveDot"></i>${singleChannel ? '单路抓拍' : 'CAM-01 车头全景'}</span>
             <span class="camStamp">${DAY} <span class="liveClock">${ts}</span></span>
             <span class="camZoomHint">${ico('Maximize2', 12)}点击放大</span>
           </button>` : ''}
@@ -4985,6 +5407,20 @@ function renderPluginWidgetHtml(block, ctx) {
   }
 
   if (block.type === 'plugin:weigh-meter') {
+    const station = gateway?.station || caps.station || prj.stationShort || prj.station;
+    const [tone, lpr] = caps.LPR === 'ONLINE' ? ['sage', 'LPR 自动识别'] :
+      caps.LPR === 'OFFLINE' ? ['rust', 'LPR 离线故障 · 须审批'] : ['brass', 'LPR 未配置 · 手工降级'];
+    const manual = caps.LPR === 'UNCONFIGURED' && caps.SCALE === 'ONLINE' &&
+      !allAmisBlocks(ctx.page, true).some(b => b.type === 'plugin:plate-capture');
+    const status = `<div class="row wrap" style="margin-bottom:6px">
+      <span class="subSmall">${h(station)}</span>
+      ${manual ? renderPlateCapture(ctx, caps) : `<span class="tag ${tone}">${lpr}</span>`}
+    </div>`;
+    if (caps.SCALE !== 'ONLINE') {
+      return `<div class="meterWrap">${badgeHtml}${status}
+        <div class="amisAlert warning" role="alert">${caps.SCALE === 'OFFLINE'
+          ? '地磅离线故障，暂停过磅并提交审批复核' : '缺少必选地磅 SCALE，请切换物理磅房网关或改用非称重模板'}</div></div>`;
+    }
     const isTare = block.props?.stage === 'tare' || ctx.stage === 'tare';
     const reading = rec
       ? (isTare ? rec.tare : rec.gross)
@@ -4992,7 +5428,7 @@ function renderPluginWidgetHtml(block, ctx) {
     const stableSec = ctx.stableSeconds ?? 3;
     const camView = (ctx.previewOnly ? state.amisCamView : state.camView) || 'dual';
     const switchView = ctx.previewOnly ? 'setAmisCamView' : 'setCamView';
-    return `<div class="meterWrap">${badgeHtml}
+    return `<div class="meterWrap">${badgeHtml}${status}
       <section class="scaleInstrument">
         <div class="scaleBezelMain">
           <div>
@@ -5002,15 +5438,15 @@ function renderPluginWidgetHtml(block, ctx) {
           <div class="scaleCurveWrap" ${block.props?.showCurve === false ? 'hidden' : ''}>
             ${typeof weighCurveSvg === 'function' ? weighCurveSvg() : renderWeighGraphSvg()}
             <div class="scaleCurveFoot">
-              <span>过去 30 秒地磅采样曲线 · ${h(prj.stationShort || prj.station || '1 号磅房')}</span>
+              <span>过去 30 秒地磅采样曲线</span>
               <span>零点漂移 0 kg | 回零防作弊校验通过</span>
             </div>
           </div>
-          <div class="camSeg" aria-label="监控画面切换">
+          ${caps.cameraChannels >= 2 ? `<div class="camSeg" aria-label="监控画面切换">
             <button type="button" class="${camView === 'dual' ? 'on' : ''}" onclick="${switchView}('dual')">双路</button>
             <button type="button" class="${camView === 'front' ? 'on' : ''}" onclick="${switchView}('front')">车头</button>
             <button type="button" class="${camView === 'rear' ? 'on' : ''}" onclick="${switchView}('rear')">车尾</button>
-          </div>
+          </div>` : ''}
         </div>
         <div class="scaleRulerWrap">${typeof calibrationRulerSvg === 'function' ? calibrationRulerSvg(64) : ''}</div>
       </section>
@@ -5117,7 +5553,7 @@ function renderPluginWidgetHtml(block, ctx) {
     const fieldName = block.name || 'eSign';
     const signed = amisFieldValue({ ...block, name: fieldName }, ctx.formValues || {}, ctx.page, ctx);
     return `<div class="widgetBox esignBox">${badgeHtml}
-      <div class="row between"><span class="fieldLabel">${h(block.label)} <small class="muted">(${h(block.props?.signerRole || '现场签字')})</small></span>
+      <div class="row between"><span class="fieldLabel">${h(block.label)}${block.required ? '<em class="req">*</em>' : ''} <small class="muted">(${h(block.props?.signerRole || '现场签字')})</small></span>
       ${signed ? tag('已签名存证', 'green', true) : tag('待签字', 'gray')}</div>
       <div class="esignPad ${signed ? 'signed' : ''}">
         ${signed
@@ -6068,6 +6504,7 @@ function renderAmisWorkbench(pg, context) {
   }
   // Reuse one evaluation of the bound chain and offline documents for this render, including nested slots.
   ctx.amisRuntime = buildAmisRuntimeContext(ctx);
+  ctx.gateway = ctx.amisRuntime.gateway;
   const region = (key, html) => design ? renderAmisRegion(key, html) : html;
   const version = !previewOnly ? `<span class="tag cobalt">${ico('PanelsTopLeft', 12)}${h(tpl.name)} V${tpl.version}</span>
     ${canEdit ? `<button type="button" class="btn sm ghost" onclick="openPageDesignerForReceipt('${tpl.key}', '${pg.id}')">${ico('Pencil', 13)}定制此页</button>` : ''}` : '';
@@ -7268,21 +7705,75 @@ function renderTemplateProjectPicker() {
   </label>`;
 }
 
+function gatewayCompatibilitySummary({ status, caps, reasons }) {
+  const [label, tone] = {
+    full: [caps.isMobile ? '移动态可用' : '完整模式', 'sage'],
+    degraded: ['自动降级运行', 'cobalt'],
+    fault: ['设备离线告警', 'rust'],
+    blocked: ['不可用', 'orange']
+  }[status];
+  const explanation = reasons.map(reason => {
+    if (status === 'blocked') return reason.split('，')[0].replace('缺少必选', '缺必选');
+    return reason.replace('：自动降级为', '，');
+  }).join(' · ') || (caps.isMobile ? '无需连接网关' : '满足模板要求');
+  return `${tag(label, tone)}<span class="gwFitReason" title="${h(reasons.join('；'))}">${h(explanation)}</span>`;
+}
+
+function renderGatewayMatrix(templates) {
+  const matrixTpl = templates.find(t => t.key === state.matrixTemplateKey) ||
+    templates.find(t => t.key === state.templateKey) || state.templates.mix;
+  const picker = `<label class="row gwMatrixPicker">业务模板
+    <select data-matrix-template onchange="state.matrixTemplateKey=this.value;render()">
+      ${templates.map(t => `<option value="${h(t.key)}"${t === matrixTpl ? ' selected' : ''}>${h(t.name)} ${t.version ? 'V' + t.version : '未发布'}</option>`).join('')}
+    </select>
+  </label>`;
+  const rows = evaluateTemplateGatewayMatrix(matrixTpl, state.currentProjectId).map(row => `
+    <tr data-matrix-gateway="${h(row.gatewayId)}" data-status="${row.status}">
+      <td><div><b>${h(row.name)}</b><div class="subSmall">${h(row.caps.isMobile ? row.station : row.gatewayId)}</div></div></td>
+      <td>${renderGatewayCapability(row.caps, 'SCALE')}</td>
+      <td>${renderGatewayCapability(row.caps, 'LPR')}</td>
+      <td>${renderGatewayCapability(row.caps, 'CAMERA')}</td>
+      <td><div class="gwFit">${gatewayCompatibilitySummary(row)}</div></td>
+    </tr>`);
+  return `<section class="card tableCard spacer gwMatrix" data-section="gateway-compat-matrix">
+    <div class="cardTitle">${boxHead('项目 × 网关能力适配矩阵', picker)}</div>
+    ${renderTable(['网关 / 作业环境', '地磅 (SCALE)', '车牌识别 (LPR)', '监控 (CAMERA)', '适配模式与说明'], rows)}
+  </section>`;
+}
+
 function templatesCatalogPage() {
   const all = Object.values(state.templates);
   const projectTpls = all.filter(t => !t.isExample).reverse();
   const exampleTpls = all.filter(t => t.isExample);
+  const publishedTpls = all.filter(t => t.version > 0);
+  const bindingRows = RECEIVING_MODES.map(m => {
+    const boundTpl = getTemplateForReceivingMode(m.id, state.currentProjectId);
+    const category = m.kind === 'weighing' ? tag('称重型', 'cobalt') : tag('非称重型', 'sage');
+    return `<tr>
+      <td><div class="row wrap modeName"><b>${h(m.label)}</b>${category}${tag(m.requiredCaps.includes('SCALE') ? '需地磅 SCALE' : '无网关依赖', 'gray')}</div></td>
+      <td>${h(m.desc)}</td>
+      <td>
+        <select data-receiving-mode="${m.id}" aria-label="${h(m.label)}绑定模板" onchange="setProjectReceivingModeTemplate('${m.id}', this.value)">
+          ${publishedTpls.map(t => `<option value="${h(t.key)}"${t.key === boundTpl.key ? ' selected' : ''}>${h(t.name)} V${t.version}</option>`).join('')}
+        </select>
+      </td>
+      <td>${boundTpl ? link('编排模板', `openTemplateInStudio('${boundTpl.key}')`) : ''}</td>
+    </tr>`;
+  });
 
   const renderRows = list => renderTable(
-    ['模板名称', '流程节点', '发布版本', '状态', '操作'],
+    ['模板名称', '关联收货方式', '流程节点', '发布版本', '状态', '操作'],
     list.map(t => {
       const draft = state.drafts[t.key] || t;
       const dirty = isTemplateDirty(t.key);
+      const modes = getReceivingModesForTemplate(t.key, state.currentProjectId);
+      const { requiredCaps } = getTemplateHardwareReqs(t);
       const bizCount = (draft.flow?.nodes || []).filter(n => n.type !== 'start' && n.type !== 'end').length;
       const workCta = t.version > 0 ? link(templateNeedsVehicle(t) ? '新建收发单' : '发起作业', `openNewJobModal('${t.key}')`) : '';
       return `<tr>
-        <td><button type="button" class="row nameCell" onclick="openTemplateInStudio('${t.key}')"><span class="glyph blue sm">${ico('Layers3', 16)}</span><div><b>${h(draft.name)}</b><div class="subSmall">${h(draft.summary || '')}</div></div></button></td>
-        <td>${bizCount ? `${bizCount} 个节点 · ${Object.keys(draft.chains || {}).length} 链 · ${Object.keys(draft.pages || {}).length} 页` : '空白画布'}</td>
+        <td><button type="button" class="row nameCell" onclick="openTemplateInStudio('${t.key}')"><span class="glyph blue sm">${ico('Layers3', 16)}</span><div><div class="row wrap"><b>${h(draft.name)}</b>${tag(requiredCaps.length ? '需地磅' : '无网关可用', 'gray')}</div><div class="subSmall">${h(draft.summary || '')}</div></div></button></td>
+        <td><div class="row wrap">${modes.length ? modes.map(m => tag(h(m.label), 'blue')).join('') : tag('未绑定', 'gray')}</div></td>
+        <td><span class="nowrap">${bizCount ? `${bizCount} 个节点 · ${Object.keys(draft.chains || {}).length} 链 · ${Object.keys(draft.pages || {}).length} 页` : '空白画布'}</span></td>
         <td>${t.version > 0 ? tag('V' + t.version, 'gray') : '<span class="muted">未发布</span>'}</td>
         <td>${t.version === 0 ? tag('未发布草稿', 'orange', true) : dirty ? tag('有草稿', 'orange', true) : tag('已发布', 'green', true)}</td>
         <td><div class="row endRow">${link('编排', `openTemplateInStudio('${t.key}')`)}${link('复制', `openNameTemplateModal('copy','${t.key}')`)}${workCta}</div></td>
@@ -7301,7 +7792,12 @@ function templatesCatalogPage() {
   return intro('业务模板',
     btn('旧 53 类映射', 'openLegacyMap()', 'BookOpen') + confirmBtn('新建模板', "openNameTemplateModal('new')", 'Plus'),
     renderTemplateProjectPicker() + tag(policyLabel, activePrj.alarmPolicy === 'record' ? 'green' : 'orange')) +
-    `<section class="card tableCard">
+    `<section class="card tableCard" data-section="receiving-mode-bindings">
+      <div class="cardTitle">${boxHead('收货方式与业务模板绑定', tag('业务模板按收货方式关联，与物料解耦', 'gray'))}</div>
+      ${renderTable(['收货方式', '适用作业场景', '当前绑定业务模板', '操作'], bindingRows)}
+    </section>
+    ${renderGatewayMatrix(all)}
+    <section class="card tableCard spacer">
       <div class="cardTitle">${boxHead('项目模板', tag(projectTpls.length + ' 个', 'gray'))}</div>
       ${projectTpls.length ? renderRows(projectTpls) : blankCta}
     </section>
@@ -7618,7 +8114,14 @@ function deleteDraftTemplate() {
   delete state.templates[key];
   delete state.drafts[key];
   delete state.undoMap[key];
+  const fallbackKey = Object.values(state.templates).find(t => t.version > 0)?.key;
+  for (const [modeId, tplKey] of Object.entries(state.receivingModeTemplates)) {
+    if (tplKey !== key) continue;
+    if (fallbackKey) state.receivingModeTemplates[modeId] = fallbackKey;
+    else delete state.receivingModeTemplates[modeId];
+  }
   state.templateKey = Object.keys(state.templates)[0];
+  syncActiveWorkspaceSnapshot();
   persistState();
   go('templates');
   toast('已删除未发布模板草稿');
@@ -8848,7 +9351,7 @@ function openTemplatePreview() {
   const check = validateTemplateForPublish(tpl);
   if (!check.ok) return toast(check.msg);
 
-  const hasWeigh = templateHasWeighing(tpl) || templateHasQuantity(tpl);
+  const hasWeigh = getTemplateHardwareReqs(tpl).requiredCaps.includes('SCALE');
   const order = getOrderOrDefault(tpl.orderKey);
 
   // Discover all field-driven gateways in this template!
@@ -8857,6 +9360,14 @@ function openTemplatePreview() {
   for (const gw of fieldGws) {
     const f = getUpstreamFormFields(tpl, gw.id).find(x => x.name === gw.fieldName) || { name: gw.fieldName, label: gw.fieldLabel || gw.fieldName, type: gw.operator === 'eq' ? 'select' : 'input-number', options: ['否', '是'] };
     fieldMap.set(gw.fieldName, f);
+  }
+  if (!hasWeigh) {
+    const samples = { countedPieces: 180, unitWeightKg: 27.8, directQty: order.qty };
+    for (const f of getUpstreamFormFields(tpl)) {
+      if (!Object.hasOwn(samples, f.name)) continue;
+      const unit = f.unit || order.unit;
+      fieldMap.set(f.name, { ...f, label: `${f.label} (${unit})`, sample: samples[f.name] });
+    }
   }
 
   const weighInputsHtml = hasWeigh ? `<div class="trialInputs">
@@ -8871,8 +9382,8 @@ function openTemplatePreview() {
     const isEnum = f.type === 'select' || f.type === 'radios';
     const ctrl = isEnum
       ? `<select id="${id}" onchange="updateTrialModal()">${(f.options || ['否', '是']).map(o => `<option value="${h(o)}">${h(o)}</option>`).join('')}</select>`
-      : `<input type="number" step="any" id="${id}" value="175" oninput="updateTrialModal()">`;
-    return field(`${f.nodeLabel ? f.nodeLabel + ' · ' : ''}${f.label}`, ctrl);
+      : `<input type="number" step="any" id="${id}" value="${f.sample ?? 175}" oninput="updateTrialModal()">`;
+    return field(h(`${f.nodeLabel ? f.nodeLabel + ' · ' : ''}${f.label}`), ctrl);
   }).join('')}</div>` : '';
 
   const pub = state.templates[state.templateKey];
@@ -8891,10 +9402,10 @@ function openTemplatePreview() {
 
 function updateTrialModal() {
   const tpl = getStudioDraft();
-  const hasWeigh = templateHasWeighing(tpl) || templateHasQuantity(tpl);
+  const hasWeigh = getTemplateHardwareReqs(tpl).requiredCaps.includes('SCALE');
   const order = getOrderOrDefault(tpl.orderKey);
-  const gross = hasWeigh ? Number($('trGross')?.value || 0) : order.gross;
-  const tare = hasWeigh ? Number($('trTare')?.value || 0) : order.tare;
+  const gross = hasWeigh ? Number($('trGross')?.value || 0) : 0;
+  const tare = hasWeigh ? Number($('trTare')?.value || 0) : 0;
   const ship = hasWeigh ? Number($('trShip')?.value || 0) : order.qty;
   const alarm = Boolean($('trAlarm')?.checked);
 
@@ -8940,6 +9451,10 @@ function updateTrialModal() {
         orderKey: tpl.orderKey, gross, tare, ship, deviceAlarm: alarm, plateMatch: true, formValues: fv
       });
       resCode = lf.resultCode;
+      if (resCode === 'INVALID_QUANTITY') {
+        outEl.innerHTML = `<p class="warning">${h(lf.warnings.join('、'))}</p>`;
+        return;
+      }
       if (lf.hasComputedQty) calcResult = lf;
     }
     const nxt = findNextFlowTarget(tpl.flow, cur.id, resCode, fv);
@@ -8949,7 +9464,7 @@ function updateTrialModal() {
   const calcBlock = calcResult ? `
     <div class="calcHead row between">
       <div><span>试算确定量</span><h2>${fmtQty(tpl.orderKey, calcResult.computedQty)}</h2></div>
-      ${calcResult.exceeded ? tag('偏差超限 · 触发审批', 'orange', true) : tag('容差校验通过', 'green', true)}
+      ${!hasWeigh ? tag('现场数量核算', 'sage') : calcResult.exceeded ? tag('偏差超限 · 触发审批', 'orange', true) : tag('容差校验通过', 'green', true)}
     </div>
     ${calcResult.calcSteps.map(r => pair(`${h(r.name)} · ${h(r.description)}`, `<b>${h(r.output)}</b>`)).join('')}
   ` : `<div class="softSmall">非称重计量模板：按所选节点顺序执行并归档，不生成结算草稿。</div>`;
@@ -8997,11 +9512,19 @@ function openPublishModal() {
   }).join('、') || '无外部插件依赖';
 
   const activePrj = typeof getActiveProject === 'function' ? getActiveProject() : SITE;
+  const preflight = evaluateTemplateGatewayMatrix(tpl, state.currentProjectId).map(row => `
+    <div class="gwPreflightRow" data-matrix-gateway="${h(row.gatewayId)}" data-status="${row.status}">
+      <strong>${h(row.name)}</strong>${gatewayCompatibilitySummary(row)}
+    </div>`).join('');
   modal(`发布业务模板 · ${h(tpl.name)} V${nextV}`, `
     ${pair('发布项目', h(activePrj.name) + (activePrj.code ? ` (${h(activePrj.code)})` : ''))}
     ${pair('版本变化', pub.version === 0 ? '首版 V1（发布后即可发起作业）' : `V${pub.version} → V${nextV}（旧版保留用于历史复算）`)}
     ${pair('模板组成', `${tpl.flow.nodes.length} 节点 · ${Object.keys(tpl.chains).length} 组件链 · ${Object.keys(tpl.pages).length} 页面`)}
     ${pair('锁定插件版本', pinText)}
+    <section class="gwPreflight" data-section="publish-gateway-preflight">
+      <h4>发布前网关适配预检</h4>
+      ${preflight}
+    </section>
     ${field('版本发布说明', `<input id="pubNote" value="${pub.version === 0 ? '首版发布' : '更新流程与规则参数'}">`)}
     <p class="hint">发布后仅新建单据使用 V${nextV}，已在途单据与历史单据继续沿用建单时锁定的旧版本快照。</p>`,
     cancel() + confirmBtn(`确认发布 V${nextV}`, 'publishTemplateNow()', 'Send'));
@@ -9119,6 +9642,14 @@ function installPluginNow(pluginId) {
 // Libra V4 — Multi-Project Supply-Chain Domain Model + Full 3-Engine Orchestration State
 
 const RECEIPT_STEPS = ['进场称重', '卸货验收', '出场称重', '数量认定'];
+const RECEIVING_MODES = [
+  { id: 'weighbridge_std', label: '地磅标准过磅', kind: 'weighing', requiredCaps: ['SCALE'], desc: '重车进场称毛重、现场卸货验收、空车回磅皮重并锁定确定量', defaultTemplateKey: 'mix' },
+  { id: 'weighbridge_inspect', label: '过磅加检收货', kind: 'weighing', requiredCaps: ['SCALE'], desc: '过磅流程叠加现场专项抽检与条件网关复核', defaultTemplateKey: 'inspection' },
+  { id: 'weighbridge_direct', label: '地磅净重直收', kind: 'weighing', requiredCaps: ['SCALE'], desc: '双向过磅净重直算并核验随车批次吊牌或含水扣量', defaultTemplateKey: 'steel' },
+  { id: 'return_outbound', label: '离场复磅退租', kind: 'weighing', requiredCaps: ['SCALE'], desc: '装车清点、电子签认、离场复磅并签发电子出门条', defaultTemplateKey: 'return' },
+  { id: 'manual_count', label: '非称重 · 人工点数验收', kind: 'non_weighing', requiredCaps: [], desc: '现场点数核单，按单件理重折算并双签确认', defaultTemplateKey: 'mobile_count' },
+  { id: 'mobile_photo', label: '非称重 · 移动拍照直收', kind: 'non_weighing', requiredCaps: [], desc: '现场拍照、核实实收数量并签认锁量', defaultTemplateKey: 'mobile_direct' }
+];
 const ALL_GRANTS = ['要货下单', '过磅收货', '异常审批', '主数据管理', '合同管理', '平台编排', '供应侧结算', '设备运维'];
 
 const PROJECT_STATUS_META = {
@@ -9140,10 +9671,10 @@ const FIELD_DEVICE_PROTOCOLS = {
   '执法记录仪': 'MQTT'
 };
 
-function createGateway({ id, projectId, station, host, name, status = 'pilot', version = 'Rust v1.4.2',
+function createGateway({ id, projectId, station, host, name, hasBarrier = false, status = 'pilot', version = 'Rust v1.4.2',
   latencyMs = status === 'offline' ? null : 19, uptimeDays = 0, lastHeartbeat = status === 'offline' ? '暂无' : '刚刚' }) {
   return {
-    id, projectId, station, name: name || `${station}边缘网关`, host, version, status,
+    id, projectId, station, name: name || `${station}边缘网关`, host, version, status, hasBarrier,
     latencyMs, uptimeDays, offlineQueue: 0, lastHeartbeat, tlsMode: '双向证书 mTLS'
   };
 }
@@ -9186,8 +9717,18 @@ function createProjectWorkspace(prj) {
     templates.pilot_sand = pilotSand;
   }
 
+  const receivingModeTemplates = {
+    weighbridge_std: 'mix',
+    weighbridge_inspect: prj.id === 'PRJ-002' && templates.c50_bridge ? 'c50_bridge' : 'inspection',
+    weighbridge_direct: prj.id === 'PRJ-003' && templates.pilot_sand ? 'pilot_sand' : 'steel',
+    return_outbound: 'return',
+    manual_count: 'mobile_count',
+    mobile_photo: 'mobile_direct'
+  };
+
   return {
     templates,
+    receivingModeTemplates,
     drafts: {},
     undoMap: {},
     customOps: [],
@@ -9198,11 +9739,15 @@ function createProjectWorkspace(prj) {
 function createInitialState() {
   const east = createGateway({
     id: 'GW-EAST-01', projectId: 'PRJ-001', station: '东门 1 号磅房', host: '127.0.0.1:7890',
-    status: 'online', latencyMs: 18, uptimeDays: 41, lastHeartbeat: '2 秒前'
+    status: 'online', latencyMs: 18, uptimeDays: 41, lastHeartbeat: '2 秒前', hasBarrier: true
+  });
+  const east2 = createGateway({
+    id: 'GW-EAST-02', projectId: 'PRJ-001', station: '西门 2 号临时磅', host: '10.20.2.10:7890',
+    status: 'online', latencyMs: 21, uptimeDays: 19, lastHeartbeat: '4 秒前', hasBarrier: false
   });
   const south = createGateway({
     id: 'GW-SOUTH-02', projectId: 'PRJ-002', station: '南门 2 号磅房', host: '10.22.4.10:7890',
-    status: 'online', latencyMs: 22, uptimeDays: 29, lastHeartbeat: '3 秒前'
+    status: 'online', latencyMs: 22, uptimeDays: 29, lastHeartbeat: '3 秒前', hasBarrier: true
   });
   const west = createGateway({
     id: 'GW-WEST-03', projectId: 'PRJ-003', station: '西门临时磅房', host: '10.25.1.18:7890',
@@ -9279,7 +9824,7 @@ function createInitialState() {
   for (const p of projects) projectWorkspaces[p.id] = createProjectWorkspace(p);
   const initWs = projectWorkspaces['PRJ-001'];
 
-  return {
+  const initial = {
     screen: 'login',         // 'login' | 'clerk' | 'admin'
     loginTab: 'password',    // 'password' | 'sso'
     account: 'lin.jianing',
@@ -9287,6 +9832,7 @@ function createInitialState() {
     userSysRole: '成员',
     userTitle: '项目物料负责人',
     currentProjectId: 'PRJ-001',
+    activeGatewayId: east.id,
     adminProjectScope: 'all', // Local filter for the open admin ledger
     project: projects[0].name,
     station: projects[0].station,
@@ -9314,6 +9860,7 @@ function createInitialState() {
 
     // Active Project's 3-Engine Studio State (swapped seamlessly when switching projects!)
     templates: initWs.templates,
+    receivingModeTemplates: initWs.receivingModeTemplates,
     plugins: clone(INITIAL_PLUGINS),
     drafts: initWs.drafts,
     undoMap: initWs.undoMap,
@@ -9401,7 +9948,7 @@ function createInitialState() {
       }
     ],
 
-    // Domain 2: Materials (Company-wide standard catalog — bound live to active project's Studio templates)
+    // Domain 2: Materials (Company-wide standard catalog)
     materials: [
       {
         id: 'MAT-001',
@@ -9414,7 +9961,6 @@ function createInitialState() {
         calcMode: '净重按容重换算体积',
         density: 2400,
         tolerancePct: 2.0,
-        templateKey: 'mix',
         camKey: 'concrete',
         status: 'active'
       },
@@ -9429,7 +9975,6 @@ function createInitialState() {
         calcMode: '净重按容重换算体积',
         density: 2420,
         tolerancePct: 2.0,
-        templateKey: 'inspection',
         camKey: 'concrete',
         status: 'active'
       },
@@ -9444,7 +9989,6 @@ function createInitialState() {
         calcMode: '地磅净重直算吨位',
         density: 1000,
         tolerancePct: 1.5,
-        templateKey: 'steel',
         camKey: 'steel',
         status: 'active'
       },
@@ -9459,7 +10003,6 @@ function createInitialState() {
         calcMode: '地磅净重直算吨位',
         density: 1000,
         tolerancePct: 1.5,
-        templateKey: 'steel',
         camKey: 'steel',
         status: 'active'
       },
@@ -9474,7 +10017,6 @@ function createInitialState() {
         calcMode: '地磅净重直算吨位',
         density: 1000,
         tolerancePct: 1.8,
-        templateKey: 'steel',
         camKey: 'concrete',
         status: 'active'
       },
@@ -9489,7 +10031,6 @@ function createInitialState() {
         calcMode: '地磅净重直算吨位',
         density: 1000,
         tolerancePct: 1.5,
-        templateKey: 'return',
         camKey: 'steel',
         status: 'active'
       }
@@ -9609,6 +10150,7 @@ function createInitialState() {
       {
         id: 'ORD-2612-018',
         projectId: 'PRJ-001',
+        receivingMode: 'weighbridge_std',
         contractId: 'HT-2026-001',
         supplierId: 'SUP-001',
         materialId: 'MAT-001',
@@ -9623,6 +10165,8 @@ function createInitialState() {
       {
         id: 'ORD-2612-019',
         projectId: 'PRJ-001',
+        receivingMode: 'weighbridge_direct',
+        allowedReceivingModes: ['weighbridge_direct', 'weighbridge_std', 'manual_count', 'mobile_photo'],
         contractId: 'HT-2026-002',
         supplierId: 'SUP-002',
         materialId: 'MAT-003',
@@ -9637,6 +10181,7 @@ function createInitialState() {
       {
         id: 'ORD-2612-020',
         projectId: 'PRJ-001',
+        receivingMode: 'weighbridge_inspect',
         contractId: 'HT-2026-003',
         supplierId: 'SUP-001',
         materialId: 'MAT-002',
@@ -9649,8 +10194,25 @@ function createInitialState() {
         notes: '抗渗等级 P8，进场须同步检测坍落度并制作抗渗试块'
       },
       {
+        id: 'ORD-2612-021',
+        projectId: 'PRJ-001',
+        contractId: 'HT-2026-002',
+        supplierId: 'SUP-002',
+        materialId: 'MAT-003',
+        receivingMode: 'manual_count',
+        allowedReceivingModes: ['manual_count', 'mobile_photo'],
+        plannedQty: 15.000,
+        receivedQty: 0,
+        sitePart: '东区零星加工棚（非称重人工点数）',
+        expectedDate: '2026-12-18',
+        creator: '林嘉宁',
+        status: 'active',
+        notes: '零星补料不上地磅，现场按捆清点理重签收'
+      },
+      {
         id: 'ORD-2612-015',
         projectId: 'PRJ-001',
+        receivingMode: 'weighbridge_direct',
         contractId: 'HT-2026-004',
         supplierId: 'SUP-003',
         materialId: 'MAT-005',
@@ -9665,6 +10227,7 @@ function createInitialState() {
       {
         id: 'ORD-2612-101',
         projectId: 'PRJ-002',
+        receivingMode: 'weighbridge_inspect',
         contractId: 'HT-2026-005',
         supplierId: 'SUP-001',
         materialId: 'MAT-002',
@@ -9679,6 +10242,7 @@ function createInitialState() {
       {
         id: 'ORD-2612-102',
         projectId: 'PRJ-002',
+        receivingMode: 'weighbridge_direct',
         contractId: 'HT-2026-006',
         supplierId: 'SUP-002',
         materialId: 'MAT-003',
@@ -9693,6 +10257,7 @@ function createInitialState() {
       {
         id: 'ORD-2612-201',
         projectId: 'PRJ-003',
+        receivingMode: 'weighbridge_direct',
         contractId: 'HT-2026-007',
         supplierId: 'SUP-003',
         materialId: 'MAT-005',
@@ -9706,12 +10271,13 @@ function createInitialState() {
       }
     ],
 
-    // Domain 5: Weighbridge Receipts (Always bound to a Project & Order!)
+    // Domain 5: Receipts (Always bound to a Project & Order!)
     receipts: [
       {
         id: 'REC-261217-1048',
         projectId: 'PRJ-001',
         orderId: 'ORD-2612-018',
+        receivingMode: 'weighbridge_std',
         plate: '浙A·6K327',
         step: 0,
         gross: 36840,
@@ -9732,6 +10298,7 @@ function createInitialState() {
         id: 'REC-261217-1049',
         projectId: 'PRJ-001',
         orderId: 'ORD-2612-019',
+        receivingMode: 'weighbridge_direct',
         plate: '浙A·9H561',
         step: 1,
         gross: 35620,
@@ -9751,6 +10318,7 @@ function createInitialState() {
         id: 'REC-261217-1045',
         projectId: 'PRJ-001',
         orderId: 'ORD-2612-018',
+        receivingMode: 'weighbridge_std',
         plate: '浙B·5U290',
         step: 2,
         gross: 37160,
@@ -9768,9 +10336,30 @@ function createInitialState() {
         ]
       },
       {
+        id: 'REC-261217-1051',
+        projectId: 'PRJ-001',
+        orderId: 'ORD-2612-021',
+        receivingMode: 'manual_count',
+        plate: '无车直收',
+        step: 0,
+        gross: 0,
+        tare: 0,
+        declared: 5.000,
+        deduct: 0,
+        unloadChecked: false,
+        captures: 1,
+        formValues: { countedPieces: 180, unitWeightKg: 27.8 },
+        exceptionPending: false,
+        lockedQty: null,
+        logs: [
+          { t: '10:32:08', text: '绑定要货订单 ORD-2612-021，现场点验 180 件钢筋并拍照留证' }
+        ]
+      },
+      {
         id: 'REC-261217-1041',
         projectId: 'PRJ-001',
         orderId: 'ORD-2612-018',
+        receivingMode: 'weighbridge_std',
         plate: '浙A·3D812',
         step: 4,
         gross: 36920,
@@ -9790,6 +10379,7 @@ function createInitialState() {
         id: 'REC-261217-1039',
         projectId: 'PRJ-001',
         orderId: 'ORD-2612-019',
+        receivingMode: 'weighbridge_direct',
         plate: '浙C·7T109',
         step: 4,
         gross: 35580,
@@ -9809,6 +10399,7 @@ function createInitialState() {
         id: 'REC-261217-2012',
         projectId: 'PRJ-002',
         orderId: 'ORD-2612-101',
+        receivingMode: 'weighbridge_inspect',
         plate: '浙A·2M806',
         step: 0,
         gross: 41260,
@@ -9828,6 +10419,7 @@ function createInitialState() {
         id: 'REC-261217-2009',
         projectId: 'PRJ-002',
         orderId: 'ORD-2612-102',
+        receivingMode: 'weighbridge_direct',
         plate: '浙A·5L114',
         step: 4,
         gross: 38420,
@@ -9847,6 +10439,7 @@ function createInitialState() {
         id: 'REC-261217-3004',
         projectId: 'PRJ-003',
         orderId: 'ORD-2612-201',
+        receivingMode: 'weighbridge_direct',
         plate: '浙A·7R903',
         step: 0,
         gross: 29480,
@@ -9939,13 +10532,16 @@ function createInitialState() {
     ],
 
     // Domain 7: Edge gateways and their mounted field devices
-    gateways: [east, south, west],
+    gateways: [east, east2, south, west],
     devices: [
       createFieldDevice(east, { id: 'DEV-WB01', name: '东门 1 号 100t 无人值守地磅', type: '称重仪表', endpoint: '/dev/ttyS1 (9600bps)', detail: '稳态锁定 36,840 kg，零点漂移 0 kg' }),
       createFieldDevice(east, { id: 'DEV-LPR1', name: '进场高清车牌识别一体机', type: '车牌识别', endpoint: '10.20.1.14:8000', detail: '识别准确率 99.4%，最近抓拍 浙A·6K327' }),
       createFieldDevice(east, { id: 'DEV-CAM1', name: '车头全景枪机 CAM-01', type: '监控枪机', endpoint: 'rtsp://10.20.1.21/main', detail: '1080p 25fps，推流延迟 110ms' }),
       createFieldDevice(east, { id: 'DEV-CAM2', name: '车尾与车厢俯拍枪机 CAM-02', type: '监控枪机', endpoint: 'rtsp://10.20.1.22/main', detail: '1080p 25fps，推流延迟 124ms' }),
       createFieldDevice(east, { id: 'DEV-XJ08', name: '现场手持执法记录仪 XJ-08', type: '执法记录仪', endpoint: 'mqtt://edge/xj-08', detail: '绑定人林嘉宁，当前电量 82%' }),
+
+      createFieldDevice(east2, { id: 'DEV-WB04', name: '西门 2 号 80t 称重地磅', type: '称重仪表', endpoint: '/dev/ttyS1 (9600bps)', detail: '稳态锁定 17,840 kg，零点漂移 0 kg' }),
+      createFieldDevice(east2, { id: 'DEV-CAM4', name: '西门单路车头枪机 CAM-04', type: '监控枪机', endpoint: 'rtsp://10.20.2.21/main', detail: '车头单路抓拍，1080p 25fps' }),
 
       createFieldDevice(south, { id: 'DEV-WB02', name: '南门 2 号 120t 无人值守地磅', type: '称重仪表', endpoint: '/dev/ttyS2 (9600bps)', detail: '稳态锁定 41,260 kg，零点漂移 0 kg' }),
       createFieldDevice(south, { id: 'DEV-LPR2', name: '高架南门车牌识别一体机', type: '车牌识别', endpoint: '10.22.4.14:8000', detail: '识别准确率 99.6%，最近抓拍 浙A·2M806' }),
@@ -9964,6 +10560,29 @@ function createInitialState() {
       { id: 'U-05', name: '赵承启', account: 'admin', type: 'admin', sysRole: '管理员', loginMode: '系统管理员', projectIds: ['ALL'], grants: ['全部能力与实例管理'] }
     ]
   };
+  for (const ord of initial.orders) {
+    ord.allowedReceivingModes ??= defaultReceivingModes(ord.receivingMode);
+  }
+  // Reconstruct the earlier steps from the same project templates and mounted devices as the demo.
+  const executedAt = {
+    'REC-261217-1049': ['09:42:12'],
+    'REC-261217-1045': ['09:08:40', '09:47:32'],
+    'REC-261217-1041': ['08:02:14', '08:38:21', '08:43:09', '08:45:12'],
+    'REC-261217-1039': ['07:36:34', '08:13:52', '08:18:30', '08:19:50'],
+    'REC-261217-2009': ['08:11:45', '08:45:19', '08:51:05', '08:52:30']
+  };
+  for (const rec of initial.receipts) {
+    rec.stepExecutions = [];
+    if (!rec.step) continue;
+    const ws = projectWorkspaces[rec.projectId];
+    const tpl = ws.templates[ws.receivingModeTemplates[rec.receivingMode]];
+    const nodes = tpl.flow.nodes.filter(n => n.type === 'task');
+    const gw = initial.gateways.find(g => g.projectId === rec.projectId);
+    const caps = physicalGatewayCapabilities(gw, initial.devices.filter(d => d.gatewayId === gw.id));
+    const mode = caps.cameraChannels < 2 ? 'LEGAL_DEGRADE' : 'FULL';
+    rec.stepExecutions = executedAt[rec.id].map((at, index) => stepExecution(index, nodes[index], caps, mode, 'PASS', at));
+  }
+  return initial;
 }
 
 let state = null;
@@ -10036,6 +10655,49 @@ function getGateway(id) {
 function getGatewayDevices(gatewayId) {
   return state.devices.filter(d => d.gatewayId === gatewayId);
 }
+function physicalGatewayCapabilities(gw, devices) {
+  const mounted = type => devices.filter(d => d.type === type);
+  const online = d => gw.status !== 'offline' && d.status === '在线';
+  const status = list => !list.length ? 'UNCONFIGURED' : list.some(online) ? 'ONLINE' : 'OFFLINE';
+  const cameras = mounted('监控枪机');
+  return {
+    gatewayId: gw.id, station: gw.station, isMobile: false,
+    SCALE: status(mounted('称重仪表')), LPR: status(mounted('车牌识别')),
+    CAMERA: status(cameras), cameraChannels: cameras.filter(online).length,
+    BARRIER: !gw.hasBarrier ? 'UNCONFIGURED' : gw.status === 'offline' ? 'OFFLINE' : 'ONLINE'
+  };
+}
+function getGatewayCapabilities(gatewayId = state.activeGatewayId) {
+  const gw = getGateway(gatewayId);
+  if (gw) return physicalGatewayCapabilities(gw, getGatewayDevices(gw.id));
+  const isMobile = gatewayId === 'MOBILE_NONE';
+  return {
+    gatewayId, isMobile, station: isMobile ? '无网关 · 移动现场模式' : '未接入网关',
+    SCALE: 'UNCONFIGURED', LPR: 'UNCONFIGURED', CAMERA: 'UNCONFIGURED', cameraChannels: 0, BARRIER: 'UNCONFIGURED'
+  };
+}
+function toggleDeviceFault(deviceId) {
+  const device = state.devices.find(d => d.id === deviceId);
+  if (!device) return toast('未找到现场设备');
+  device.status = device.status === '在线' ? '离线故障' : '在线';
+  const caps = getGatewayCapabilities(device.gatewayId);
+  const key = { '称重仪表': 'SCALE', '车牌识别': 'LPR', '监控枪机': 'CAMERA' }[device.type];
+  const impact = key ? `${key}=${caps[key]}` + (key === 'CAMERA' ? ` · ${caps.cameraChannels} 路在线` : '') : '不影响过磅能力';
+  const guard = key && caps[key] === 'OFFLINE' ? '，过磅提交将触发故障审计拦截' :
+    key === 'CAMERA' && caps.cameraChannels === 1 ? '，过磅改为单路抓拍' : '';
+  render();
+  toast(`已模拟 ${device.id} ${device.status}（${impact}）${guard}`);
+}
+function switchClerkGateway(gatewayId) {
+  if (gatewayId !== 'MOBILE_NONE' && getGateway(gatewayId)?.projectId !== state.currentProjectId) {
+    return toast('请选择当前项目的现场网关');
+  }
+  state.activeGatewayId = gatewayId;
+  state.camView = 'dual';
+  const caps = getGatewayCapabilities(gatewayId);
+  render();
+  toast(`已切换至${caps.station}${caps.isMobile ? '' : `（${gatewayId}）`}`);
+}
 function getProjectDevices(scope = state.currentProjectId) {
   if (scope === 'all') return state.devices;
   return state.devices.filter(d => d.projectId === scope);
@@ -10059,6 +10721,46 @@ function getOrder(id) { return state.orders.find(o => o.id === id); }
 function getStudioTemplate(key) {
   return (state.templates && state.templates[key]) || Object.values(state.templates)[0];
 }
+function getReceivingMode(modeId) {
+  return RECEIVING_MODES.find(mode => mode.id === modeId) || RECEIVING_MODES[0];
+}
+function defaultReceivingModes(modeId) {
+  const kind = getReceivingMode(modeId).kind;
+  return RECEIVING_MODES.filter(mode => mode.kind === kind).map(mode => mode.id);
+}
+function getProjectReceivingModeTemplates(projectId = state.currentProjectId) {
+  return projectId === state.currentProjectId
+    ? state.receivingModeTemplates
+    : state.projectWorkspaces[projectId]?.receivingModeTemplates;
+}
+function getTemplateForReceivingMode(modeId, projectId = state.currentProjectId) {
+  const map = getProjectReceivingModeTemplates(projectId) || {};
+  const tplKey = map[modeId] || getReceivingMode(modeId).defaultTemplateKey;
+  const tpls = projectId === state.currentProjectId
+    ? state.templates
+    : (state.projectWorkspaces[projectId]?.templates || state.templates);
+  return tpls[tplKey] || Object.values(tpls)[0];
+}
+function getReceivingModesForTemplate(tplKey, projectId = state.currentProjectId) {
+  const map = getProjectReceivingModeTemplates(projectId) || {};
+  return RECEIVING_MODES.filter(mode => map[mode.id] === tplKey);
+}
+function setProjectReceivingModeTemplate(modeId, tplKey) {
+  const mode = getReceivingMode(modeId);
+  if (mode.id !== modeId || !Object.hasOwn(state.templates, tplKey)) return;
+  const { requiredCaps } = getTemplateHardwareReqs(state.templates[tplKey]);
+  if ((mode.kind === 'weighing') !== requiredCaps.includes('SCALE')) {
+    render();
+    return toast('请为该收货方式选择匹配的称重或非称重模板');
+  }
+  state.receivingModeTemplates[modeId] = tplKey;
+  syncActiveWorkspaceSnapshot();
+  render();
+  toast(`已将「${mode.label}」关联至业务模板「${state.templates[tplKey].name}」`);
+}
+function getOrderTemplate(ord) {
+  return getTemplateForReceivingMode(ord?.receivingMode || 'weighbridge_std', ord?.projectId || state.currentProjectId);
+}
 function getReceiptById(id) { return state.receipts.find(r => r.id === id); }
 function getOrderActiveReceipts(orderId) { return state.receipts.filter(r => r.orderId === orderId && !isReceiptDone(r)); }
 function getOrderReceipts(orderId) { return state.receipts.filter(r => r.orderId === orderId); }
@@ -10069,16 +10771,24 @@ function getSupplierProjectCount(supplierId) {
 function getContractRemaining(contract) { return Math.max(0, contract.totalQuota - contract.usedQuota); }
 function getOrderRemaining(order) { return Math.max(0, order.plannedQty - order.receivedQty); }
 
+function stepExecution(stepIndex, node, caps, degradeMode, resultCode, at = clockNow()) {
+  return {
+    stepIndex, nodeId: node.id, nodeLabel: node.label, gatewayId: caps.gatewayId, station: caps.station,
+    capabilitySnapshot: { ...caps }, degradeMode, resultCode, at
+  };
+}
+
 function calcReceipt(rec) {
   const ord = getOrder(rec.orderId);
   const mat = ord ? getMaterial(ord.materialId) : null;
   const ctr = ord ? getContract(ord.contractId) : null;
-  const net = Math.max(0, rec.gross - rec.tare);
+  const mobile = getReceivingMode(rec.receivingMode || ord?.receivingMode).kind === 'non_weighing';
+  const net = mobile ? 0 : Math.max(0, rec.gross - rec.tare);
   const density = mat ? mat.density : 2400;
   const tol = ctr ? ctr.tolerancePct : (mat ? mat.tolerancePct : 2.0);
-  const weighedQty = net / density;
-  const candidate = Math.min(weighedQty, rec.declared);
-  const finalQty = Math.max(0, candidate - (Number(rec.deduct) || 0));
+  const measurement = mobile && calculateMobileQuantity(rec.formValues, rec.declared, density, rec.deduct);
+  const weighedQty = mobile ? measurement.qty : net / density;
+  const finalQty = mobile ? measurement.finalQty : Math.max(0, Math.min(weighedQty, rec.declared) - (Number(rec.deduct) || 0));
   const diffPct = rec.declared > 0 ? Math.abs(weighedQty - rec.declared) / rec.declared * 100 : 0;
   const overTol = diffPct > tol;
   return { net, weighedQty, finalQty, diffPct, tol, overTol, mat, ctr, ord };
@@ -10089,6 +10799,7 @@ function syncActiveWorkspaceSnapshot() {
   if (!state.projectWorkspaces[state.currentProjectId]) return;
   state.projectWorkspaces[state.currentProjectId] = {
     templates: state.templates,
+    receivingModeTemplates: state.receivingModeTemplates,
     drafts: state.drafts,
     undoMap: state.undoMap,
     customOps: state.customOps,
@@ -10104,6 +10815,7 @@ function switchActiveProject(projectId, { silent = false } = {}) {
   syncActiveWorkspaceSnapshot();
 
   state.currentProjectId = target.id;
+  state.activeGatewayId = getProjectGateways(target.id)[0]?.id || 'MOBILE_NONE';
   state.project = target.name;
   state.station = target.station;
 
@@ -10112,6 +10824,7 @@ function switchActiveProject(projectId, { silent = false } = {}) {
   }
   const ws = state.projectWorkspaces[target.id];
   state.templates = ws.templates;
+  state.receivingModeTemplates = ws.receivingModeTemplates;
   state.drafts = ws.drafts;
   state.undoMap = ws.undoMap;
   state.customOps = ws.customOps;
@@ -10298,6 +11011,18 @@ function toggleOrderExpand(id) {
   refreshOrderLedger(true);
 }
 
+function renderReceivingModeOptions(selectedId = 'weighbridge_std', allowed = null) {
+  return RECEIVING_MODES.filter(mode => !allowed || allowed.includes(mode.id)).map(mode =>
+    `<option value="${mode.id}"${mode.id === selectedId ? ' selected' : ''}>${h(mode.label)}</option>`
+  ).join('');
+}
+
+function getAllowedReceivingModes(ord) {
+  const modeId = ord.receivingMode || 'weighbridge_std';
+  const allowed = ord.allowedReceivingModes?.length ? ord.allowedReceivingModes : defaultReceivingModes(modeId);
+  return RECEIVING_MODES.filter(mode => mode.id === modeId || allowed.includes(mode.id)).map(mode => mode.id);
+}
+
 function openNewOrderModal() {
   const prj = getActiveProject();
   const activeContracts = getProjectContracts(prj.id).filter(c => c.status === 'active' && getContractRemaining(c) > 0);
@@ -10324,6 +11049,19 @@ function openNewOrderModal() {
       <div><span>约定物料</span><b>${h(firstMat.name)}</b></div>
       <div><span>合同剩余额度</span><b>${fmt(getContractRemaining(first), firstMat.precision)} ${firstMat.unit}</b></div>
     </div>
+    <div class="fGroup">
+      <label for="noReceivingMode">默认收货方式</label>
+      <select id="noReceivingMode" onchange="syncOrderReceivingModeMeta()">${renderReceivingModeOptions()}</select>
+      <div id="noModeTplHint" class="cellSub"></div>
+    </div>
+    <details class="softSmall" id="noAllowedModes" onchange="this.dataset.custom='true'">
+      <summary>允许使用的收货方式（默认同类方式，可跨类勾选）</summary>
+      <div class="fGrid2" style="margin-top:10px">
+        ${RECEIVING_MODES.map(mode => `<label class="row">
+          <input type="checkbox" name="allowedReceivingModes" value="${mode.id}">${h(mode.label)}
+        </label>`).join('')}
+      </div>
+    </details>
     <div class="fGrid2">
       <div class="fGroup">
         <label>本次要货数量 (<span id="noUnit">${firstMat.unit}</span>)</label>
@@ -10345,6 +11083,21 @@ function openNewOrderModal() {
     `<button type="button" class="btn" onclick="closeModal()">取消</button>
      <button type="button" class="btn primary" onclick="confirmCreateOrder()">创建要货订单</button>`
   );
+  syncOrderReceivingModeMeta();
+}
+
+function syncOrderReceivingModeMeta() {
+  const hint = document.getElementById('noModeTplHint');
+  if (!hint) return;
+  const modeId = $('noReceivingMode')?.value || 'weighbridge_std';
+  const tpl = getTemplateForReceivingMode(modeId);
+  hint.textContent = `收货方式关联模板：${tpl.name} V${tpl.version}`;
+  const list = $('noAllowedModes');
+  const defaults = defaultReceivingModes(modeId);
+  list?.querySelectorAll('input').forEach(box => {
+    box.disabled = box.value === modeId;
+    if (!list.dataset.custom || box.disabled) box.checked = defaults.includes(box.value);
+  });
 }
 
 function syncOrderContractMeta() {
@@ -10372,6 +11125,9 @@ function confirmCreateOrder() {
   const site = document.getElementById('noSite').value.trim() || '项目现场指定区';
   const notes = document.getElementById('noNotes').value.trim() || '按合同约定标准执行现场验收';
   const rem = getContractRemaining(ctr);
+  const receivingMode = getReceivingMode($('noReceivingMode')?.value).id;
+  const selected = $('noAllowedModes')?.querySelectorAll('input:checked') || [];
+  const allowedReceivingModes = getAllowedReceivingModes({ receivingMode, allowedReceivingModes: Array.from(selected, box => box.value) });
 
   if (!qty || qty <= 0) { toast('请输入有效的要货数量'); return; }
   if (qty > rem) { toast(`要货量超出合同剩余额度 (${fmt(rem, mat.precision)} ${mat.unit})`); return; }
@@ -10383,6 +11139,8 @@ function confirmCreateOrder() {
     contractId: ctr.id,
     supplierId: ctr.supplierId,
     materialId: ctr.materialId,
+    receivingMode,
+    allowedReceivingModes,
     plannedQty: qty,
     receivedQty: 0,
     sitePart: site,
@@ -10408,24 +11166,30 @@ function openDispatchModal(orderId) {
   const rem = getOrderRemaining(ord);
   const defaultDecl = Math.min(rem, mat.unit === 'm³' ? 8.00 : 20.00);
 
-  openModal('绑定订单并登记车辆进场',
+  const mobile = getReceivingMode(ord.receivingMode).kind === 'non_weighing';
+  openModal('绑定订单并登记收货',
     `<div class="metaStrip">
       <div><span>所属项目</span><b>${h(prj.shortName)}</b></div>
       <div><span>关联订单</span><b>${ord.id}</b></div>
       <div><span>订单剩余可收</span><b>${fmt(rem, mat.precision)} ${mat.unit}</b></div>
     </div>
-    <p class="mLead">物料：${h(mat.name)}，供应商：${h(sup.name)}，部位：${h(ord.sitePart)}。登记后进入「${h(prj.station)}」过磅收货台。</p>
+    <p class="mLead">物料：${h(mat.name)}，供应商：${h(sup.name)}，部位：${h(ord.sitePart)}。可按现场情况选择订单允许的收货方式。</p>
+    <div class="fGroup">
+      <label for="dpReceivingMode">本次收货方式</label>
+      <select id="dpReceivingMode" onchange="syncDispatchReceivingModeMeta('${orderId}')">${renderReceivingModeOptions(ord.receivingMode, getAllowedReceivingModes(ord))}</select>
+      <div id="dpModeTplHint" class="cellSub"></div>
+    </div>
     <div class="fGrid2">
       <div class="fGroup">
-        <label>进场车牌号</label>
-        <input id="dpPlate" value="浙A·8M312" placeholder="例如：浙A·8M312">
+        <label for="dpPlate">车牌号或现场标识</label>
+        <input id="dpPlate" value="${mobile ? '无车直收' : '浙A·8M312'}" placeholder="例如：浙A·8M312">
       </div>
       <div class="fGroup">
-        <label>随车送货单申报量 (${mat.unit})</label>
+        <label>送货单申报量 (${mat.unit})</label>
         <input id="dpDecl" type="number" step="any" value="${defaultDecl.toFixed(mat.precision)}" min="0.1">
       </div>
     </div>
-    <div class="fGroup">
+    <div class="fGroup" id="dpPumpGroup">
       <label>卸货作业方式</label>
       <select id="dpPump">
         <option>汽车泵送</option>
@@ -10435,8 +11199,23 @@ function openDispatchModal(orderId) {
       </select>
     </div>`,
     `<button type="button" class="btn" onclick="closeModal()">取消</button>
-     <button type="button" class="btn primary" onclick="confirmDispatch('${orderId}')">登记上磅并开始收货</button>`
+     <button type="button" class="btn primary" id="dpSubmit" onclick="confirmDispatch('${orderId}')">登记并开始收货</button>`
   );
+  syncDispatchReceivingModeMeta(orderId);
+}
+
+function syncDispatchReceivingModeMeta(orderId) {
+  const ord = getOrder(orderId);
+  const hint = document.getElementById('dpModeTplHint');
+  if (!ord || !hint) return;
+  const modeId = document.getElementById('dpReceivingMode')?.value || ord.receivingMode || 'weighbridge_std';
+  const tpl = getTemplateForReceivingMode(modeId, ord.projectId);
+  hint.textContent = `当前将执行业务模板：${tpl.name} V${tpl.version}`;
+  const mobile = getReceivingMode(modeId).kind === 'non_weighing';
+  const plate = $('dpPlate');
+  if (plate && ['', '浙A·8M312', '无车直收'].includes(plate.value)) plate.value = mobile ? '无车直收' : '浙A·8M312';
+  if ($('dpPumpGroup')) $('dpPumpGroup').style.display = mobile ? 'none' : '';
+  if ($('dpSubmit')) $('dpSubmit').textContent = mobile ? '开始现场验收' : '登记上磅并开始收货';
 }
 
 function confirmDispatch(orderId) {
@@ -10444,19 +11223,26 @@ function confirmDispatch(orderId) {
   if (!ord || ord.projectId !== state.currentProjectId || ord.status !== 'active' || getOrderRemaining(ord) <= 0) return;
   const prj = getProject(ord.projectId);
   const mat = getMaterial(ord.materialId);
-  const plate = (document.getElementById('dpPlate').value || '').trim().toUpperCase() || '浙A·8M312';
-  const decl = parseFloat(document.getElementById('dpDecl').value) || 8;
-  const pump = document.getElementById('dpPump').value;
-  const tare = 16800 + Math.round(Math.random() * 1400);
-  const gross = tare + Math.round(decl * mat.density * (0.995 + Math.random() * 0.01));
+  const receivingMode = $('dpReceivingMode')?.value ?? ord.receivingMode;
+  if (!getAllowedReceivingModes(ord).includes(receivingMode)) return toast('本订单未允许该收货方式');
+  const mobile = getReceivingMode(receivingMode).kind === 'non_weighing';
+  const plate = $('dpPlate').value.trim().toUpperCase() || (mobile ? '无车直收' : '浙A·8M312');
+  const decl = Number($('dpDecl').value);
+  if (!(decl > 0 && Number.isFinite(decl))) return toast('请输入有效的送货单申报量');
+  const pump = mobile ? '' : $('dpPump').value;
+  const tare = mobile ? 0 : 16800 + Math.round(Math.random() * 1400);
+  const gross = mobile ? 0 : tare + Math.round(decl * mat.density * (0.995 + Math.random() * 0.01));
   const recId = 'REC-261217-' + (1050 + state.receipts.length);
 
   state.receipts.unshift({
     id: recId,
     projectId: ord.projectId || state.currentProjectId,
     orderId: ord.id,
+    receivingMode,
     plate,
     step: 0,
+    stepExecutions: [],
+    formValues: {},
     gross,
     tare,
     declared: decl,
@@ -10467,12 +11253,12 @@ function confirmDispatch(orderId) {
     exceptionPending: false,
     lockedQty: null,
     logs: [
-      { t: clockNow(), text: `${prj.shortName}（${prj.stationShort}）由订单 ${ord.id} 发起进场收货，车牌 ${plate} 上磅稳态 ${fmtKg(gross)}` }
+      { t: clockNow(), text: `${prj.shortName} · 绑定订单 ${ord.id}，${getReceivingMode(receivingMode).label}，${plate}${mobile ? '' : ` 上磅稳态 ${fmtKg(gross)}`}` }
     ]
   });
   closeModal();
   openReceiptInWorkbench(recId);
-  toast(`${plate} 已绑定订单 ${ord.id}，进入过磅收货台`);
+  toast(`${plate} 已绑定订单 ${ord.id}，进入${mobile ? '现场验收' : '过磅收货台'}`);
 }
 
 function openReceiptInWorkbench(recId) {
@@ -10493,19 +11279,16 @@ function toggleClerkSheet(name) { setClerkSheet(state.clerkSheet === name ? null
 function capturePhoto() {
   const rec = getReceiptById(state.activeReceiptId);
   if (!rec) return;
+  const caps = getGatewayCapabilities();
+  const source = caps.cameraChannels >= 2 ? '双路抓拍' : caps.cameraChannels === 1 ? '单路抓拍' : '手机拍照';
   rec.captures += 1;
-  rec.logs.unshift({ t: clockNow(), text: `手动抓拍双路高清证据图（累计 ${rec.captures} 组）` });
+  rec.logs.unshift({ t: clockNow(), text: `${caps.station} · ${source}留证（累计 ${rec.captures} 组）` });
   render();
   toast(`已完成抓拍留证（累计 ${rec.captures} 组）`);
 }
 
 function confirmGrossWeight() {
-  const rec = getReceiptById(state.activeReceiptId);
-  if (!rec) return;
-  rec.step = 1;
-  rec.logs.unshift({ t: clockNow(), text: `确认进场毛重 ${fmtKg(rec.gross)}，抬杆放行至卸货区` });
-  render();
-  toast('已锁定进场毛重，进入卸货验收');
+  submitCurrentWorkbenchStep();
 }
 
 function toggleUnloadCheck(checked) {
@@ -10519,22 +11302,40 @@ function toggleUnloadCheck(checked) {
 
 function getReceiptTemplate(rec) {
   const ord = rec ? getOrder(rec.orderId) : null;
-  const mat = ord ? getMaterial(ord.materialId) : null;
   const prjId = rec?.projectId || ord?.projectId || state.currentProjectId;
   const tpls = prjId === state.currentProjectId
     ? state.templates
     : (state.projectWorkspaces[prjId]?.templates || state.templates);
-  const key = rec?.templateKey || mat?.templateKey || 'mix';
-  return tpls[key] || Object.values(tpls)[0];
+  if (rec?.templateKey && tpls[rec.templateKey]) return tpls[rec.templateKey];
+  const modeId = rec?.receivingMode || ord?.receivingMode || 'weighbridge_std';
+  return getTemplateForReceivingMode(modeId, prjId);
+}
+
+function suspendForDeviceFault(rec, node, caps, reasons) {
+  const execution = stepExecution(rec.step, node, caps, 'FAULT_DEGRADED', 'DEVICE_FAULT');
+  rec.stepExecutions.push(execution);
+  rec.exceptionPending = true;
+  rec.pendingKind = 'DEVICE_FAULT';
+  rec.pendingApprover = getProject(rec.projectId).approver;
+  rec.pendingReason = reasons.join('；') + '（禁止静默降级，须人工审批复核）';
+  rec.logs.unshift({ t: execution.at, text: `[DEVICE_FAULT] ${caps.station} · ${node.label}：${rec.pendingReason}，已转 ${rec.pendingApprover} 审批` });
+  render();
+  toast(`设备故障已拦截，等待 ${rec.pendingApprover} 审批复核`);
 }
 
 function submitCurrentWorkbenchStep() {
   const rec = getReceiptById(state.activeReceiptId);
-  if (!rec) return;
+  if (!rec || rec.exceptionPending || isReceiptDone(rec) || rec.projectId !== state.currentProjectId) return;
   const tpl = getReceiptTemplate(rec);
   const steps = getWorkbenchSteps(tpl);
   const curNode = steps[rec.step];
   if (!curNode) return;
+
+  // Always re-read the mounted devices at submission. Neither the page nor an earlier step is authoritative.
+  const gwEval = evaluateGatewayForTemplate(tpl, state.activeGatewayId);
+  if (gwEval.status === 'blocked') return toast(gwEval.reasons.join('；'));
+  rec.stepExecutions ||= [];
+  if (gwEval.status === 'fault') return suspendForDeviceFault(rec, curNode, gwEval.caps, gwEval.reasons);
 
   const page = curNode.pageId ? tpl.pages?.[curNode.pageId] : null;
   rec.formValues = rec.formValues || {};
@@ -10545,7 +11346,6 @@ function submitCurrentWorkbenchStep() {
   if (!amisEventEnabled(page, 'submit', 'submit')) return toast('主操作提交事件已停用');
   const missing = validateAmisValues(page, rec.formValues, chain);
   if (missing.length) return toast(`请先完成必填项：${missing.join('、')}`);
-  notifyAmisEvent(page, 'submit');
 
   // Run bound LiteFlow chain (if configured on this node)
   let chainResultCode = 'PASS';
@@ -10555,17 +11355,33 @@ function submitCurrentWorkbenchStep() {
       gross: rec.gross,
       tare: rec.tare,
       ship: rec.declared,
+      deduct: rec.deduct,
+      material: getMaterial(getOrder(rec.orderId).materialId),
+      stage: curNode.capabilityId === 'cap_weigh_tare' ? 'tare' : 'gross',
+      capabilities: gwEval.caps,
+      plate: rec.plate,
+      captures: rec.captures,
       plateMatch: true,
       deviceAlarm: false,
       formValues: rec.formValues
     });
     chainResultCode = res.resultCode;
+    if (chainResultCode === 'DEVICE_FAULT') return suspendForDeviceFault(rec, curNode, gwEval.caps, res.warnings);
+    if (chainResultCode === 'EVIDENCE_REQUIRED' || chainResultCode === 'INVALID_QUANTITY') return toast(res.warnings.join('；'));
   }
+  const manualPlate = String(rec.formValues.manualPlate ?? '').trim().toUpperCase();
+  if (gwEval.degradeMode === 'LEGAL_DEGRADE' && gwEval.caps.LPR === 'UNCONFIGURED' && manualPlate) {
+    rec.plate = manualPlate;
+  }
+  notifyAmisEvent(page, 'submit');
+  const execution = stepExecution(rec.step, curNode, gwEval.caps, gwEval.degradeMode, chainResultCode);
+  rec.stepExecutions.push(execution);
 
   // Evaluate downstream Flowable gateway (supports field-driven routing e.g. Slump >= 180mm!)
   const nextRoute = findNextFlowTarget(tpl.flow, curNode.id, chainResultCode, rec.formValues);
   if (nextRoute.target && nextRoute.target.type === 'approval' && nextRoute.gwMatchedField) {
     rec.exceptionPending = true;
+    rec.pendingKind = 'FIELD_GATE';
     rec.pendingApprover = nextRoute.target.approver || getProject(rec.projectId).approver;
     rec.pendingReason = `${nextRoute.target.label}（触发条件：${formatGatewayCondition(nextRoute.viaGateway)}）`;
     rec.logs.unshift({ t: clockNow(), text: `节点「${curNode.label}」触发条件网关 → 路由至 ${rec.pendingApprover} 审批` });
@@ -10574,30 +11390,17 @@ function submitCurrentWorkbenchStep() {
     return;
   }
 
-  const isLastStep = rec.step >= steps.length - 1;
-  if (isLastStep) {
-    lockFinalQuantity();
-    return;
-  }
-
-  // Delegate standard capabilities to crisp logging + step increment
+  let detail = '表单校验与组件链通过';
   if (curNode.capabilityId === 'cap_weigh_gross') {
-    rec.step += 1;
-    rec.logs.unshift({ t: clockNow(), text: `[${curNode.label}] 锁定进场毛重 ${fmtKg(rec.gross)}，进入「${steps[rec.step].label}」` });
-    render();
-    toast(`已完成「${curNode.label}」，进入「${steps[rec.step].label}」`);
+    detail = `锁定进场毛重 ${fmtKg(rec.gross)}`;
   } else if (curNode.capabilityId === 'cap_weigh_tare') {
-    rec.step += 1;
-    const c = calcReceipt(rec);
-    rec.logs.unshift({ t: clockNow(), text: `[${curNode.label}] 锁定出场皮重 ${fmtKg(rec.tare)}，净重 ${fmtKg(c.net)}，进入「${steps[rec.step].label}」` });
-    render();
-    toast(`已完成「${curNode.label}」，进入「${steps[rec.step].label}」`);
-  } else {
-    rec.step += 1;
-    rec.logs.unshift({ t: clockNow(), text: `[${curNode.label}] 表单校验与组件链通过，进入「${steps[rec.step].label}」` });
-    render();
-    toast(`已完成「${curNode.label}」，进入「${steps[rec.step].label}」`);
+    detail = `锁定出场皮重 ${fmtKg(rec.tare)}，净重 ${fmtKg(calcReceipt(rec).net)}`;
   }
+  rec.logs.unshift({ t: execution.at, text: `[${curNode.label}] ${execution.station} · ${gwEval.label}，${detail}` });
+  if (rec.step >= steps.length - 1) return lockFinalQuantity();
+  rec.step += 1;
+  render();
+  toast(`已完成「${curNode.label}」，进入「${steps[rec.step].label}」`);
 }
 
 function openPageDesignerForReceipt(tplKey, pageId) {
@@ -10616,26 +11419,11 @@ function updatePumpType(val) {
 }
 
 function confirmUnload() {
-  const rec = getReceiptById(state.activeReceiptId);
-  if (!rec) return;
-  if (!rec.unloadChecked) {
-    toast('请先勾选确认送货单核验与卸空检查');
-    return;
-  }
-  rec.step = 2;
-  rec.logs.unshift({ t: clockNow(), text: `完成卸货核验（${rec.pumpType}），通知车辆回磅测皮重` });
-  render();
-  toast('卸货验收完成，请车辆上磅称皮重');
+  submitCurrentWorkbenchStep();
 }
 
 function confirmTareWeight() {
-  const rec = getReceiptById(state.activeReceiptId);
-  if (!rec) return;
-  rec.step = 3;
-  const c = calcReceipt(rec);
-  rec.logs.unshift({ t: clockNow(), text: `确认出场皮重 ${fmtKg(rec.tare)}，净重 ${fmtKg(c.net)}，进入数量认定` });
-  render();
-  toast('已锁定出场皮重，请复核并锁定确定量');
+  submitCurrentWorkbenchStep();
 }
 
 function updateReceiptDeduct(val) {
@@ -10647,7 +11435,7 @@ function updateReceiptDeduct(val) {
 
 function lockFinalQuantity() {
   const rec = getReceiptById(state.activeReceiptId);
-  if (!rec) return;
+  if (!rec || rec.exceptionPending || isReceiptDone(rec)) return;
   const c = calcReceipt(rec);
   const ord = c.ord;
   const ctr = c.ctr;
@@ -10688,24 +11476,72 @@ function lockFinalQuantity() {
   toast(`确定量 ${fmt(rec.lockedQty, mat.precision)} ${mat.unit} 已锁定，订单与项目结算草稿已同步更新`);
 }
 
+function canRequestModeConversion(rec) {
+  return rec && rec.projectId === state.currentProjectId && !isReceiptDone(rec) &&
+    getReceivingMode(rec.receivingMode).kind === 'weighing' &&
+    (!rec.exceptionPending || rec.pendingKind === 'DEVICE_FAULT');
+}
+
+function openConvertModeModal(recId = state.activeReceiptId) {
+  const rec = getReceiptById(recId);
+  if (!canRequestModeConversion(rec)) return toast('仅作业中的称重单或设备故障挂起单可申请转换');
+  const tpl = getReceiptTemplate(rec);
+  const modes = RECEIVING_MODES.filter(m => m.kind === 'non_weighing').map(m => m.id);
+  openModal('申请变更收货方式（称重转非称重）',
+    `<p class="mLead">${h(rec.id)} · ${h(rec.plate)} · ${h(tpl.name)} V${tpl.version}。经 ${h(getProject(rec.projectId).approver)} 审批后从新模板首步开始，保留原单号、订单预留额度和现场证据。</p>
+     <div class="fGroup">
+       <label for="cvToMode">目标收货方式</label>
+       <select id="cvToMode">${renderReceivingModeOptions(modes[0], modes)}</select>
+     </div>
+     <div class="fGroup">
+       <label for="cvReason">转换原因</label>
+       <textarea id="cvReason" required>地磅传感器故障无法正常称重，申请经审批转为非称重现场验收</textarea>
+     </div>`,
+    cancel() + confirmBtn('提交转换审批', `submitConvertModeRequest('${rec.id}')`, 'Send'));
+}
+
+function submitConvertModeRequest(recId = state.activeReceiptId) {
+  const rec = getReceiptById(recId);
+  if (!canRequestModeConversion(rec)) return toast('该收货单当前不可申请转换');
+  const toMode = $('cvToMode')?.value;
+  const reason = $('cvReason')?.value.trim();
+  if (getReceivingMode(toMode).kind !== 'non_weighing') return toast('请选择非称重收货方式');
+  if (!reason) return toast('请填写转换原因');
+  rec.exceptionPending = true;
+  rec.pendingKind = 'WEIGH2MOBILE';
+  rec.pendingApprover = getProject(rec.projectId).approver;
+  rec.pendingConversion = { fromMode: rec.receivingMode, toMode, reason };
+  rec.pendingReason = '申请变更收货方式（称重转非称重）：' + reason;
+  rec.logs.unshift({ t: clockNow(), text: `[WEIGH2MOBILE] ${rec.pendingReason}，申请转为「${getReceivingMode(toMode).label}」，等待 ${rec.pendingApprover} 审批` });
+  state.activeReceiptId = rec.id;
+  state.clerkSheet = null;
+  closeModal();
+  render();
+  toast(`转换申请已提交，等待 ${rec.pendingApprover} 审批`);
+}
+
 function openExceptionModal() {
   const rec = getReceiptById(state.activeReceiptId);
-  if (!rec) return;
+  if (!rec || isReceiptDone(rec)) return;
+  if (rec.pendingKind === 'DEVICE_FAULT') return openConvertModeModal(rec.id);
+  if (rec.exceptionPending) return toast('该单据已有待审批申请');
   const prj = getProject(rec.projectId);
+  const mobile = getReceivingMode(rec.receivingMode).kind === 'non_weighing';
   openModal('发起现场异常申请',
-    `<p class="mLead">当前项目「${h(prj.shortName)}」单据 ${rec.id}（${h(rec.plate)}），提交后暂停当前过磅环节，流转至项目审批人 ${h(prj.approver)}。</p>
+    `<p class="mLead">当前项目「${h(prj.shortName)}」单据 ${rec.id}（${h(rec.plate)}），提交后暂停当前收货环节，流转至项目审批人 ${h(prj.approver)}。</p>
     <div class="fGroup">
       <label>异常类型</label>
-      <select id="excKind">
+      <select id="excKind" onchange="if (this.value === 'WEIGH2MOBILE') openConvertModeModal('${rec.id}')">
         <option>超容差偏差核准</option>
+        ${mobile ? '<option>现场点验数量复核</option><option>影像与随车单不符</option>' : `
         <option>车牌识别异常人工复核</option>
         <option>二次过磅重测申请</option>
-        <option>地磅故障转移动收货</option>
+        <option value="WEIGH2MOBILE">地磅故障转移动收货</option>`}
       </select>
     </div>
     <div class="fGroup">
       <label>现场情况说明</label>
-      <textarea id="excNote" placeholder="请写明异常原因与已采集的现场证据">现场复核随车送货单与过磅重量存在偏差，已同步抓拍车厢俯拍图留证。</textarea>
+      <textarea id="excNote" placeholder="请写明异常原因与已采集的现场证据">${mobile ? '现场实收数量与申报量存在偏差，已拍摄实物及单据留证。' : '现场复核随车送货单与过磅重量存在偏差，已同步抓拍车厢俯拍图留证。'}</textarea>
     </div>`,
     `<button type="button" class="btn" onclick="closeModal()">取消</button>
      <button type="button" class="btn primary" onclick="submitException()">提交审批申请</button>`
@@ -10714,27 +11550,61 @@ function openExceptionModal() {
 
 function submitException() {
   const rec = getReceiptById(state.activeReceiptId);
-  if (!rec) return;
+  if (!rec || isReceiptDone(rec) || rec.exceptionPending) return;
   const prj = getProject(rec.projectId);
   const kind = document.getElementById('excKind').value;
+  if (kind === 'WEIGH2MOBILE') return openConvertModeModal(rec.id);
   rec.exceptionPending = true;
   rec.logs.unshift({ t: clockNow(), text: `发起「${kind}」审批，单据挂起等待 ${prj.approver} 处理` });
   closeModal();
   render();
-  toast('异常申请已提交，当前车辆暂缓放行');
+  toast('异常申请已提交，当前单据暂停作业');
 }
 
 function approveException() {
   const rec = getReceiptById(state.activeReceiptId);
-  if (!rec) return;
+  if (!rec?.exceptionPending || isReceiptDone(rec) || rec.projectId !== state.currentProjectId) return;
   const prj = getProject(rec.projectId);
   const approver = rec.pendingApprover || prj.approver;
-  const hadFieldGate = Boolean(rec.pendingReason);
+  const kind = rec.pendingKind;
+  const conv = rec.pendingConversion;
+  if (conv && (conv.fromMode !== rec.receivingMode || getReceivingMode(conv.fromMode).kind !== 'weighing' ||
+      getReceivingMode(conv.toMode).kind !== 'non_weighing')) return toast('收货方式已变更，请重新核对转换申请');
   rec.exceptionPending = false;
+  rec.pendingKind = null;
   rec.pendingApprover = null;
   rec.pendingReason = null;
+  if (conv) {
+    const oldTpl = getReceiptTemplate(rec);
+    const at = clockNow();
+    const node = { id: 'WEIGH2MOBILE', label: '跨模板方式转换' };
+    (rec.stepExecutions ||= []).push({
+      ...stepExecution(rec.step, node, getGatewayCapabilities(), 'CONVERTED', 'CONVERTED', at),
+      fromMode: conv.fromMode, toMode: conv.toMode, reason: conv.reason, approver,
+      gross: rec.gross, tare: rec.tare, formValues: clone(rec.formValues || {})
+    });
+    rec.convertedFrom = { mode: conv.fromMode, tplName: oldTpl.name, tplVersion: oldTpl.version, reason: conv.reason, at };
+    rec.quotaOrderKey = oldTpl.orderKey;
+    rec.receivingMode = conv.toMode;
+    delete rec.templateKey;
+    rec.step = 0;
+    rec.pendingConversion = null;
+    // Keep weighing evidence in the conversion record. New confirmations and signatures must be collected afresh.
+    rec.gross = rec.tare = 0;
+    rec.unloadChecked = false;
+    rec.formValues = {};
+    const newTpl = getReceiptTemplate(rec);
+    rec.logs.unshift({ t: at, text: `${approver} 审批通过，原模板 ${oldTpl.name} V${oldTpl.version} 已以 CONVERTED 终结 → 切换为非称重模板 ${newTpl.name} V${newTpl.version}，原单号与预留额度保持不变` });
+    render();
+    return toast(`审批通过，已转为「${newTpl.name}」，请继续现场验收`);
+  }
+  if (kind === 'DEVICE_FAULT') {
+    rec.logs.unshift({ t: clockNow(), text: `${approver} 已完成故障复核，恢复当前步骤，重新提交时将再次核查网关状态` });
+    render();
+    return toast('故障复核已通过，请恢复设备或切换网关后重新提交');
+  }
   rec.logs.unshift({ t: clockNow(), text: `审批人 ${approver} 已核准放行，恢复现场作业` });
-  if (hadFieldGate) {
+  if (kind === 'FIELD_GATE') {
     const tpl = getReceiptTemplate(rec);
     const steps = getWorkbenchSteps(tpl);
     if (rec.step < steps.length - 1) rec.step += 1;
@@ -10817,7 +11687,7 @@ function confirmAddProject() {
   const stationShort = shortStationName(station);
   const alarmPolicy = document.getElementById('apAlarm').value || 'review';
   const gwAddr = (document.getElementById('apGw').value || '').trim() || '10.28.1.10:7890';
-  const terminal = 'WB-0' + (state.projects.length + 1);
+  const terminal = 'WB-' + String(state.devices.filter(d => d.type === '称重仪表').length + 1).padStart(2, '0');
   const newPrj = {
     id,
     code: (document.getElementById('apCode').value || '').trim() || `DL-2026-0${state.projects.length + 1}`,
@@ -10997,9 +11867,8 @@ function toggleSupplierStatus(id) {
   toast(`${s.shortName} 状态已切换为「${s.status === 'active' ? '正常合作' : '已冻结'}」`);
 }
 
-// 2. Materials (Linked directly to active project's Studio templates!)
+// 2. Materials (Company-wide standard catalog)
 function openAddMaterialModal() {
-  const tplOpts = Object.values(state.templates).map(t => `<option value="${t.key}">${h(t.name)} (V${t.version})</option>`).join('');
   openModal('新增物料主数据',
     `<div class="fGrid2">
       <div class="fGroup"><label>物料名称</label><input id="amName" placeholder="例如：商品混凝土 C30"></div>
@@ -11013,8 +11882,7 @@ function openAddMaterialModal() {
     <div class="fGrid2">
       <div class="fGroup"><label>换算系数 / 容重 (kg/单位)</label><input id="amDensity" type="number" value="2380"></div>
       <div class="fGroup"><label>默认允许容差 (%)</label><input id="amTol" type="number" step="0.1" value="2.0"></div>
-    </div>
-    <div class="fGroup"><label>默认绑定平台编排模板</label><select id="amTpl">${tplOpts}</select></div>`,
+    </div>`,
     `<button type="button" class="btn" onclick="closeModal()">取消</button>
      <button type="button" class="btn primary" onclick="confirmAddMaterial()">保存物料</button>`
   );
@@ -11037,7 +11905,6 @@ function confirmAddMaterial() {
     calcMode: unit === 'm³' ? '净重按容重换算体积' : '地磅净重直算吨位',
     density: parseFloat(document.getElementById('amDensity').value) || (unit === 'm³' ? 2400 : 1000),
     tolerancePct: parseFloat(document.getElementById('amTol').value) || 2.0,
-    templateKey: document.getElementById('amTpl').value,
     camKey: cat === '建筑钢材' ? 'steel' : 'concrete',
     status: 'active'
   });
@@ -11369,6 +12236,25 @@ function renderLogin() {
 // =========================================================================
 // MATERIAL CLERK WORKSPACE — Project-Scoped Orders + 100% Template-Driven Workbench
 // =========================================================================
+function renderClerkGatewaySwitcher(prj) {
+  const mobile = state.activeGatewayId === 'MOBILE_NONE';
+  const options = getProjectGateways(prj.id).map(gw => {
+    const caps = getGatewayCapabilities(gw.id);
+    const station = gw.id === prj.gatewayId ? prj.station : caps.station;
+    const suffix = caps.SCALE === 'UNCONFIGURED' ? ' · 未接地磅'
+      : [caps.SCALE, caps.LPR, caps.CAMERA].includes('OFFLINE') ? ' · 设备离线'
+      : caps.LPR === 'UNCONFIGURED' || caps.cameraChannels < 2 ? ' · 自动降级' : '';
+    return `<option value="${h(gw.id)}" ${gw.id === state.activeGatewayId ? 'selected' : ''}>${h(station + suffix)}</option>`;
+  });
+  return `<label class="projSwitcher gwSelect" title="切换当前作业网关">
+    ${mobile ? ico('Smartphone', 14) : ico('RadioTower', 14)}
+    <select data-clerk-gateway aria-label="切换当前作业网关" onchange="switchClerkGateway(this.value)">
+      ${options.join('')}
+      <option value="MOBILE_NONE" ${mobile ? 'selected' : ''}>无网关 · 移动现场模式</option>
+    </select>
+  </label>`;
+}
+
 function renderClerk() {
   const prj = getActiveProject();
   const authProjects = getAuthorizedProjects();
@@ -11386,11 +12272,11 @@ function renderClerk() {
       <div class="barRight">
         <label class="projSwitcher clerkProjSwitcher" title="切换当前授权工程项目">
           ${ico('HardHat', 14)}
-          <select aria-label="物料员当前项目" onchange="switchActiveProject(this.value)">
+          <select aria-label="切换当前项目" onchange="switchActiveProject(this.value)">
             ${authProjects.map(p => `<option value="${p.id}" ${p.id === prj.id ? 'selected' : ''}>${h(p.name)}</option>`).join('')}
           </select>
         </label>
-        <span class="tag sage"><i class="liveDot"></i>${h(prj.station)}</span>
+        ${renderClerkGatewaySwitcher(prj)}
         <span class="barDivider"></span>
         ${state.userSysRole === '管理员' ? `
           <button type="button" class="btn sm" onclick="enterRole('admin')">${ico('ArrowLeft', 13)}返回管理台</button>
@@ -11452,6 +12338,10 @@ function refreshOrderLedger(keepScroll = false) {
   ledger.scrollTop = top;
 }
 
+function receivingModeTag(mode) {
+  return `<span class="tag ${mode.kind === 'weighing' ? 'cobalt' : 'sage'}" title="收货方式">${h(mode.label)}</span>`;
+}
+
 function renderOrderRows(orders) {
   const q = state.orderSearch.trim().toLowerCase();
   const filtered = orders.filter(ord => {
@@ -11468,6 +12358,7 @@ function renderOrderRows(orders) {
     const pct = ord.plannedQty > 0 ? Math.min(100, ord.receivedQty / ord.plannedQty * 100) : 0;
     const active = getOrderActiveReceipts(ord.id);
     const receipts = getOrderReceipts(ord.id);
+    const activeMode = getReceivingMode(active[0]?.receivingMode || ord.receivingMode);
     const expanded = state.expandedOrderId === ord.id;
     const open = ord.status === 'active';
     return `<article class="orderRow" data-order-id="${ord.id}">
@@ -11475,7 +12366,8 @@ function renderOrderRows(orders) {
         <div class="orderHeading">
           <strong>${h(mat.name)}</strong><span class="orderCode">${ord.id}</span>
           <span class="tag ${open ? 'cobalt' : 'sage'}">${open ? '执行中' : '已完成'}</span>
-          ${active.length ? `<span class="tag brass">${active.length} 辆在场</span>` : ''}
+          ${receivingModeTag(getReceivingMode(ord.receivingMode))}
+          ${active.length ? `<span class="tag brass">${active.length} ${activeMode.kind === 'weighing' ? '辆在场' : '笔待验收'}</span>` : ''}
         </div>
         <div class="orderSub">${h(supplier.name)} · ${h(ord.sitePart)}</div>
         <div class="progWrap">
@@ -11489,7 +12381,7 @@ function renderOrderRows(orders) {
           <button type="button" class="cellLink" aria-expanded="${expanded}" onclick="toggleOrderExpand('${ord.id}')">
             ${expanded ? '收起明细' : `收货记录 (${receipts.length})`}${ico(expanded ? 'ChevronDown' : 'ChevronRight',13)}</button>
           ${open && rem > 0 ? `<button type="button" data-order-action="dispatch" class="btn sm ${active.length ? '' : 'primary'}" onclick="openDispatchModal('${ord.id}')">发起进场收货</button>` : ''}
-          ${active.length ? `<button type="button" data-order-action="receive" class="btn sm primary" onclick="openReceiptInWorkbench('${active[0].id}')">进入过磅</button>` : ''}
+          ${active.length ? `<button type="button" data-order-action="receive" class="btn sm primary" onclick="openReceiptInWorkbench('${active[0].id}')">${activeMode.kind === 'weighing' ? '进入过磅' : '进入验收'}</button>` : ''}
         </div>
       </div>
       ${expanded ? renderOrderReceipts(ord, mat, receipts) : ''}
@@ -11499,18 +12391,25 @@ function renderOrderRows(orders) {
 
 function renderOrderReceipts(ord, mat, receipts) {
   const ctr = getContract(ord.contractId);
-  const tpl = getStudioTemplate(mat.templateKey);
+  const tpl = getOrderTemplate(ord);
+  const mode = getReceivingMode(ord.receivingMode);
   return `<div class="orderDetailTray">
-    <div>合同 ${ctr.id} · ${fmtMoney(ctr.unitPrice)} / ${mat.unit} · ${h(tpl.name)} V${tpl.version}</div>
+    <div>收货方式 ${h(mode.label)} · ${h(tpl.name)} V${tpl.version}</div>
+    <div>合同 ${ctr.id} · ${fmtMoney(ctr.unitPrice)} / ${mat.unit}</div>
     <div>${h(ord.creator)} 制单 · 计划到货 ${h(ord.expectedDate)}</div>
     <div>备注：${h(ord.notes)}</div>
     ${receipts.map(rec => {
       const done = isReceiptDone(rec);
       const step = getWorkbenchSteps(getReceiptTemplate(rec))[rec.step]?.label || RECEIPT_STEPS[rec.step] || '现场作业';
+      const modeOverride = rec.receivingMode && rec.receivingMode !== ord.receivingMode
+        ? getReceivingMode(rec.receivingMode) : null;
+      const weighing = (modeOverride || mode).kind === 'weighing';
+      const summary = done ? `锁量 ${fmt(rec.lockedQty,mat.precision)} ${mat.unit}`
+        : h(step) + (weighing ? ` · 毛重 ${fmtKg(rec.gross)}` : '');
       return `<div class="trayRecItem">
         <div><strong>${h(rec.plate)}</strong><span class="cellSub mono">${rec.id}</span></div>
-        <span>${done ? `锁量 ${fmt(rec.lockedQty,mat.precision)} ${mat.unit}` : `${h(step)} · 毛重 ${fmtKg(rec.gross)}`}</span>
-        <button type="button" class="cellLink" onclick="openReceiptInWorkbench('${rec.id}')">${done ? '查看回单' : '进入过磅'}</button>
+        <span>${modeOverride ? receivingModeTag(modeOverride) + ' ' : ''}${summary}</span>
+        <button type="button" class="cellLink" onclick="openReceiptInWorkbench('${rec.id}')">${done ? '查看回单' : weighing ? '进入过磅' : '进入验收'}</button>
       </div>`;
     }).join('') || '<div>尚无进场车辆</div>'}
   </div>`;
@@ -11521,6 +12420,56 @@ function renderOrderReceipts(ord, mat, receipts) {
 // Every shell region (Top Ribbon, Step Bar, Main Grid & Blocks, Bottom Dock)
 // is rendered dynamically from Template Studio's Page Designer schema!
 // =========================================================================
+function renderClerkGatewayBar(gwEval, prj, tpl, rec, canConvert) {
+  const { status, degradeMode, caps, reasons } = gwEval;
+  const mobile = degradeMode === 'MOBILE';
+  if (status === 'full' && !mobile && !rec.convertedFrom) return '';
+
+  let message = '';
+  if (status === 'degraded') {
+    message = `${ico('Info', 16)}<span>自动降级运行（${h(caps.station)}）：${h(reasons.join('；'))}。同一业务模板无需切换。</span>`;
+  } else if (status === 'fault') {
+    message = `${ico('TriangleAlert', 16)}<span>硬件离线告警（禁止静默降级）：${h(reasons.join('；'))}。提交将自动触发异常审批。</span>`;
+  } else if (status === 'blocked') {
+    const primaryId = getProjectGateways(prj.id)[0]?.id || 'GW-EAST-01';
+    const reason = caps.isMobile
+      ? `当前处于「无网关 · 移动现场模式」，本单绑定的「${h(tpl.name)}」需要地磅硬件（SCALE）`
+      : `当前网关「${h(caps.station)}」不可用，${h(reasons.join('；'))}`;
+    message = `<div class="wbGuardReason">${ico('CircleAlert', 17)}<span>${reason}</span></div>
+      ${primaryId !== caps.gatewayId ? `<button type="button" class="btn secondary" onclick="switchClerkGateway('${primaryId}')">${ico('RadioTower', 14)}切换至 ${h(prj.stationShort)}</button>` : ''}
+      ${canConvert ? `<button type="button" class="btn" onclick="openConvertModeModal('${rec.id}')">${ico('ArrowLeftRight', 14)}申请称重转非称重</button>` : ''}`;
+  } else if (mobile) {
+    message = `<span class="tag sage">${ico('Smartphone', 14)}非称重收货模式（无网关硬依赖）· PC 与移动端通用</span>`;
+  }
+  return `<div class="wbGatewayBar ${status}${mobile ? ' mobile' : ''}" data-gateway-status="${status}" data-degrade-mode="${degradeMode}" role="${status === 'fault' ? 'alert' : 'status'}">
+    ${message}
+    ${rec.convertedFrom ? `<span class="tag cobalt">${ico('ArrowLeftRight', 14)}已由「${h(getReceivingMode(rec.convertedFrom.mode).label)}」审批转换为当前非称重模板（保留原单号 ${h(rec.id)} 与预留额度）</span>` : ''}
+  </div>`;
+}
+
+// Keep clerk-only controls out of the Studio schema and preview. A published page
+// can use either the standard footer or a standalone dock inside the canvas.
+function renderClerkLivePage(pg, ctx, gatewayBar, convertBtn) {
+  const html = renderAmisWorkbench(pg, ctx);
+  if (!gatewayBar && !convertBtn) return html;
+  const page = document.createElement('template');
+  page.innerHTML = html;
+  const main = page.content.querySelector('.wbPageMain');
+  if (!main) return gatewayBar + html;
+  if (gatewayBar) {
+    const canvas = main.querySelector('.wbPageBody');
+    if (canvas) canvas.insertAdjacentHTML('beforebegin', gatewayBar);
+    else main.insertAdjacentHTML('afterbegin', gatewayBar);
+  }
+  if (convertBtn) {
+    const actions = main.querySelector('.wbPageDock .wbActionRow > div') || main.querySelector('.wbActionRow > div');
+    const exception = actions?.querySelector('[data-wb-action="exception"]');
+    if (exception) exception.insertAdjacentHTML('afterend', convertBtn);
+    else actions?.insertAdjacentHTML('afterbegin', convertBtn);
+  }
+  return page.innerHTML;
+}
+
 function renderClerkWorkbench() {
   const prj = getActiveProject();
   const activeCars = getActiveReceipts(prj.id);
@@ -11551,8 +12500,12 @@ function renderClerkWorkbench() {
   const orderRem = getOrderRemaining(ord);
 
   const tpl = getReceiptTemplate(rec);
+  const gwEval = evaluateGatewayForTemplate(tpl, state.activeGatewayId);
   const steps = getWorkbenchSteps(tpl);
   const done = isReceiptDone(rec);
+  const canConvert = !done && !rec.exceptionPending && getReceivingMode(rec.receivingMode).kind === 'weighing';
+  const convertBtn = canConvert ? `<button type="button" class="btn" data-clerk-action="convert-mode" onclick="openConvertModeModal('${rec.id}')">${ico('ArrowLeftRight', 14)}转非称重</button>` : '';
+  const gatewayBar = renderClerkGatewayBar(gwEval, prj, tpl, rec, canConvert);
   const stepNode = !done ? (steps[rec.step] || steps[0]) : null;
   const page = stepNode && stepNode.pageId ? tpl.pages?.[stepNode.pageId] : null;
   const wb = getPageWorkbenchConfig(page, stepNode);
@@ -11576,8 +12529,10 @@ function renderClerkWorkbench() {
       <span class="tag brass" style="margin-bottom:12px">流程审批挂起</span>
       <h2>单据 ${rec.id} 已暂停放行</h2>
       <p class="lead">项目「${h(prj.shortName)}」车牌 ${h(rec.plate)} — ${h(reasonLine)}。审批任务已流转至 <b>${h(approverName)}</b>，核准后自动恢复工作台作业。</p>
+      ${rec.pendingConversion ? `<p class="lead">审批通过后将从「${h(getReceivingMode(rec.pendingConversion.toMode).label)}」的首步开始，保留原单号与预留额度。</p>` : ''}
       <div class="sheetActions">
         <button type="button" class="btn primary" onclick="approveException()">${ico('Check', 15)}模拟 ${h(approverName)} 审批通过并恢复</button>
+        ${rec.pendingKind === 'DEVICE_FAULT' && canRequestModeConversion(rec) ? `<button type="button" class="btn" onclick="openConvertModeModal('${rec.id}')">申请称重转非称重</button>` : ''}
         <button type="button" class="btn" onclick="toggleClerkSheet('detail')">查看处理轨迹</button>
       </div>
     </div>`;
@@ -11607,7 +12562,7 @@ function renderClerkWorkbench() {
     primaryBtn = nextCar
       ? `<button type="button" class="btn primary lg" onclick="openReceiptInWorkbench('${nextCar.id}')">处理下一辆车 · ${h(nextCar.plate)}</button>`
       : `<button type="button" class="btn primary lg" onclick="toggleClerkSheet('orders')">从要货订单派车</button>`;
-  } else {
+  } else if (gwEval.status !== 'blocked') {
     const liveCtx = {
       orderKey: tpl.orderKey,
       liveReceipt: rec,
@@ -11622,21 +12577,22 @@ function renderClerkWorkbench() {
     };
     const pg = page || { name: stepNode?.label, blocks: [] };
     return `<main class="wbShell wbLivePage studioRoot" data-page-key="${h(rec.id)}-${h(pg.id)}">
-      ${renderAmisWorkbench(pg, { ...liveCtx, tpl, node: stepNode })}
+      ${renderClerkLivePage(pg, { ...liveCtx, tpl, node: stepNode }, gatewayBar, convertBtn)}
     </main>`;
   }
 
-  // Approval and completion reuse the live page shell and its project-scoped actions.
+  // A blocked step keeps navigation and recovery actions but mounts no weighing form or submit button.
   const ctx = { wb, tpl, steps, step: done ? steps.length : rec.step, cars: activeCars,
     liveReceipt: rec, liveProject: prj, liveOrder: ord, liveMaterial: mat };
-  const actions = [!done && wb.showExceptionBtn && 'exception', wb.showCaptureBtn && 'capture'].filter(Boolean);
+  const title = done ? '收货回单' : rec.pendingConversion ? '收货方式转换审批'
+    : rec.exceptionPending ? '异常审批' : page?.name || stepNode?.label;
   return `<main class="wbShell wbLivePage studioRoot">
     <div class="wbPageLayout stackH5">
       <div class="wbPageMain">
         <header class="wbPageTop">
           <div class="wbPageHeader">
             <div class="wbPageTitle">
-              <h2>${done ? '收货回单' : '异常审批'}</h2>
+              <h2>${h(title)}</h2>
               <span class="tag cobalt">${ico('PanelsTopLeft',12)}${h(tpl.name)} V${rec.templateVersion || tpl.version}</span>
               ${canEditStudio && page ? `<button type="button" class="btn sm ghost" onclick="openPageDesignerForReceipt('${tpl.key}', '${page.id}')">${ico('Pencil',13)}定制此页</button>` : ''}
             </div>
@@ -11645,13 +12601,42 @@ function renderClerkWorkbench() {
           <div class="wbPageToolbar"><div class="wbTools">${renderWorkbenchActions(['queue','detail'], ctx)}</div></div>
         </header>
         ${wb.showStepBar && steps.length ? renderWorkbenchPart('steps',ctx) : ''}
+        ${gatewayBar}
         <div class="wbPageBody">${stageBody}</div>
         <footer class="wbPageDock">
-          <div class="wbActionRow"><div>${renderWorkbenchActions(actions,ctx)}</div>${primaryBtn}</div>
+          <div class="wbActionRow"><div>
+            ${!done && !rec.exceptionPending && wb.showExceptionBtn ? renderWorkbenchActions(['exception'],ctx) : ''}
+            ${convertBtn}
+            ${wb.showCaptureBtn ? renderWorkbenchActions(['capture'],ctx) : ''}
+          </div>${primaryBtn}</div>
         </footer>
       </div>
     </div>
   </main>`;
+}
+
+function renderStepExecutions(executions = []) {
+  const modes = {
+    FULL: ['完整模式', 'sage'],
+    LEGAL_DEGRADE: ['合法降级', 'cobalt'],
+    FAULT_DEGRADED: ['故障降级', 'rust'],
+    MOBILE: ['移动模式', 'sage'],
+    CONVERTED: ['跨模板转换', 'cobalt']
+  };
+  return `<section class="stepExecutions" data-section="step-executions">
+    <strong>步骤级跨网关执行快照</strong>
+    ${executions.length ? `<ol class="stepExecList">
+      ${executions.map(step => {
+        const [label, tone] = modes[step.degradeMode] || [step.degradeMode, ''];
+        return `<li data-gateway-id="${h(step.gatewayId)}" data-degrade-mode="${h(step.degradeMode)}">
+          <strong>${h(step.nodeLabel)}</strong>
+          <span class="tag ${tone}" title="${h(step.degradeMode)}">${h(label)}</span>
+          <time>${h(step.at)}</time>
+          <div>${h(step.station)} <span class="mono">${h(step.gatewayId)}</span></div>
+        </li>`;
+      }).join('')}
+    </ol>` : '<p class="cellSub">尚无步骤执行记录。</p>'}
+  </section>`;
 }
 
 function renderClerkSheet() {
@@ -11681,17 +12666,24 @@ function renderClerkSheet() {
   } else if (state.clerkSheet === 'detail' && rec) {
     const ord = getOrder(rec.orderId);
     const mat = getMaterial(ord.materialId);
+    const mode = getReceivingMode(rec.receivingMode || ord.receivingMode);
     const tpl = getReceiptTemplate(rec);
+    const origin = rec.convertedFrom;
     title = `订单 ${ord.id} 与收货轨迹`;
     content = `<div class="sheetContent">
       <div class="metaStrip">
         <div><span>所属项目</span><b>${h(prj.name)}</b></div>
         <div><span>关联供货合同</span><b>${ord.contractId} · ${h(getSupplier(ord.supplierId).shortName)}</b></div>
-        <div><span>驱动业务模板</span><b>${h(tpl.name)} V${tpl.version}</b></div>
         <div><span>在场车牌</span><b>${h(rec.plate)}</b></div>
         <div><span>收货物料</span><b>${h(mat.name)}</b></div>
-        <div><span>使用部位</span><b>${h(ord.sitePart)}</b></div>
+        <div><span>收货方式</span><b>${h(mode.label)}</b></div>
+        <div><span>执行业务模板</span><b>${h(tpl.name)} V${rec.templateVersion || tpl.version}</b></div>
+        ${origin ? `<div style="grid-column:1/-1"><span>审批转换来源</span>
+          <b>${h(getReceivingMode(origin.mode).label)} · ${h(origin.tplName)} V${h(origin.tplVersion)}</b>
+          <span>${h(origin.at)} · ${h(origin.reason)}</span></div>` : ''}
+        <div style="grid-column:1/-1"><span>使用部位</span><b>${h(ord.sitePart)}</b></div>
       </div>
+      ${renderStepExecutions(rec.stepExecutions)}
       <strong>本车操作与秤台审计日志</strong>
       <div class="logList">
         ${rec.logs.map(l => `<div class="logRow"><time>${h(l.t)}</time><span>${h(l.text)}</span></div>`).join('')}
@@ -11819,17 +12811,17 @@ function renderAdmin() {
         </div>
       </header>
 
-      <main class="adminContent ${isStudio ? 'studioFluid' : ''} ${isStudioRoute ? 'studioRoot' : ''} stageIn">${renderAdminModule(company)}</main>
+      <main class="adminContent ${isStudio ? 'studioFluid' : ''} ${isStudioRoute ? 'studioRoot' : ''} stageIn">${renderAdminModule()}</main>
     </div>
   </div>`;
 }
 
-function renderAdminModule(company) {
+function renderAdminModule() {
   switch (state.adminTab) {
     case 'projects': return renderAdminProjects();
     case 'contracts': return renderAdminContracts();
     case 'suppliers': return renderAdminSuppliers();
-    case 'materials': return renderAdminMaterials(company);
+    case 'materials': return renderAdminMaterials();
     case 'templates': return templatesCatalogPage();
     case 'studio': return studioPage();
     case 'plugins': return pluginCenterPage();
@@ -12140,36 +13132,37 @@ function renderAdminSuppliers() {
     </div>`;
 }
 
-// 3. Company-wide materials and default template bindings
-function renderAdminMaterials(company = getCompanySummary()) {
+// 3. Company-wide material master data
+function renderAdminMaterials() {
+  const { materials } = state;
   const q = state.adminSearch.trim().toLowerCase();
-  const rows = company.materials.filter(m => {
+  const rows = materials.filter(m => {
     if (!q) return true;
     return (m.code + m.name + m.category + m.spec).toLowerCase().includes(q);
   });
 
-  const activeMats = company.materials.filter(m => m.status === 'active').length;
-  const categories = new Set(company.materials.map(m => m.category)).size;
-  const tplCount = Object.keys(company.templates).length;
+  const activeMats = materials.filter(m => m.status === 'active').length;
+  const categories = new Set(materials.map(m => m.category)).size;
+  const calcModes = new Set(materials.map(m => m.calcMode)).size;
 
   return `
     <div class="pageHead">
       <div>
         <h1>物料管理</h1>
-        <p>集团统一维护物料编码、计价单位、默认容重与计量容差。各项目可在模板工作室配置收货流程与工作台页面。</p>
+        <p>集团统一维护物料编码、规格标准、主计价单位、换算基准与默认容差。业务模板按收货方式独立配置，不与物料绑定。</p>
       </div>
       <button type="button" class="btn primary" onclick="openAddMaterialModal()">${ico('Plus', 15)}新增物料</button>
     </div>
 
     <div class="ledgerMetrics">
-      <div class="ledgerMetric"><span>主数据物料总数</span><strong>${company.materials.length}<small>种</small></strong></div>
+      <div class="ledgerMetric"><span>主数据物料总数</span><strong>${materials.length}<small>种</small></strong></div>
       <div class="ledgerMetric"><span>启用中物料</span><strong>${activeMats}<small>种</small></strong></div>
       <div class="ledgerMetric"><span>涵盖物料品类</span><strong>${categories}<small>类</small></strong></div>
-      <div class="ledgerMetric"><span>平台已编排模板</span><strong>${tplCount}<small>套</small></strong></div>
+      <div class="ledgerMetric"><span>计量换算口径</span><strong>${calcModes}<small>种</small></strong></div>
     </div>
 
     <div class="toolbarRow">
-      <span class="barMeta">点击物料的默认模板，可进入模板工作室编排。</span>
+      <span class="barMeta">物料主数据按公司级共享，仅维护规格与计量基准，不绑定具体收货业务模板。</span>
       <label class="searchBox">
         ${ico('Search', 14)}
         <input value="${h(state.adminSearch)}" oninput="setAdminSearch(this.value)" placeholder="搜索物料编码、名称或规格">
@@ -12185,15 +13178,13 @@ function renderAdminMaterials(company = getCompanySummary()) {
             <th>计价单位</th>
             <th>计量换算规则</th>
             <th>默认容差</th>
-            <th>默认绑定编排模板（点击编排）</th>
             <th>状态</th>
             <th>操作</th>
           </tr>
         </thead>
         <tbody>
-          ${rows.map(m => {
-            const tpl = getStudioTemplate(m.templateKey);
-            return `<tr>
+          ${rows.map(m => `
+            <tr>
               <td class="nowrap">
                 <div class="mono" style="color:var(--cobalt);font-weight:600">${h(m.code)}</div>
                 <div class="cellPrimary">${h(m.name)}</div>
@@ -12208,17 +13199,11 @@ function renderAdminMaterials(company = getCompanySummary()) {
                 <div class="cellSub">系数 ${m.density} kg/${h(m.unit)}</div>
               </td>
               <td class="num nowrap" style="font-weight:600">±${m.tolerancePct}%</td>
-              <td class="nowrap">
-                <button type="button" class="tag cobalt" onclick="openTemplateInStudio('${tpl.key}')" title="在模板工作室中打开">
-                  ${ico('Workflow', 12)}${h(tpl.name)} V${tpl.version}
-                </button>
-              </td>
               <td class="nowrap"><span class="tag ${m.status === 'active' ? 'sage' : ''}">${m.status === 'active' ? '已启用' : '已停用'}</span></td>
               <td class="nowrap">
                 <button type="button" class="cellLink" onclick="toggleMaterialStatus('${m.id}')">${m.status === 'active' ? '停用' : '启用'}</button>
               </td>
-            </tr>`;
-          }).join('')}
+            </tr>`).join('')}
         </tbody>
       </table>
     </div>`;
@@ -12311,12 +13296,22 @@ function renderAdminSettlement() {
 }
 
 // 5. Project gateways and their mounted devices
+function renderGatewayCapability(caps, key, label = '') {
+  const status = caps[key];
+  const [text, tone] = {
+    ONLINE: [key === 'CAMERA' ? `${caps.cameraChannels}路在线` : '在线', 'sage'],
+    UNCONFIGURED: ['未配置', 'muted'],
+    OFFLINE: ['离线故障', 'rust']
+  }[status];
+  return `<span class="tag ${tone}" data-capability="${key}" data-cap-state="${status}">${label ? h(label) + ' ' : ''}${text}</span>`;
+}
+
 function renderGatewayDevices(gw, devices) {
   if (!devices.length) return '<p class="gwEmpty">尚未挂载设备，可使用上方「挂载设备」接入现场设备。</p>';
   return `<table class="ledgerTable gwDeviceTable" aria-label="${h(gw.name)}下挂设备">
     <thead>
       <tr>
-        <th>设备编号与名称</th><th>设备类型</th><th>接入协议与地址</th><th>状态</th><th>最新观测数据</th>
+        <th>设备编号与名称</th><th>设备类型</th><th>接入协议与地址</th><th>状态</th><th>最新观测数据</th><th>操作</th>
       </tr>
     </thead>
     <tbody>
@@ -12324,8 +13319,9 @@ function renderGatewayDevices(gw, devices) {
         <td><div class="mono">${h(d.id)}</div><div class="cellPrimary">${h(d.name)}</div></td>
         <td data-label="设备类型">${h(d.type)}</td>
         <td data-label="接入协议与地址"><span class="gwProtocol">${h(d.protocol)}</span> <span class="mono">${h(d.endpoint)}</span></td>
-        <td data-label="状态"><span class="tag ${d.status === '在线' ? 'sage' : d.status === '离线' ? 'rust' : 'brass'}">${h(d.status)}</span></td>
+        <td data-label="状态"><span class="tag ${d.status === '在线' ? 'sage' : d.status === '待联调' ? 'brass' : 'rust'}">${h(d.status)}</span></td>
         <td data-label="最新观测数据">${h(d.detail)}</td>
+        <td data-label="操作"><button type="button" class="cellLink" data-device-fault="${d.id}" onclick="toggleDeviceFault('${d.id}')">${d.status === '在线' ? '模拟故障' : '恢复在线'}</button></td>
       </tr>`).join('')}
     </tbody>
   </table>`;
@@ -12333,6 +13329,7 @@ function renderGatewayDevices(gw, devices) {
 
 function renderGatewayCard({ gw, devices }) {
   const project = getProject(gw.projectId);
+  const caps = getGatewayCapabilities(gw.id);
   const expanded = !state.collapsedGatewayIds[gw.id];
   const status = GATEWAY_STATUS_META[gw.status];
   return `<article class="gwCard" id="card-${gw.id}" data-gateway-id="${gw.id}">
@@ -12360,6 +13357,12 @@ function renderGatewayCard({ gw, devices }) {
         <div><dt>版本</dt><dd class="mono">${h(gw.version)}</dd></div>
         <div><dt>最近心跳</dt><dd>${h(gw.lastHeartbeat)}</dd></div>
       </dl>
+      <div class="gwCaps" role="group" aria-label="硬件能力画像" data-gateway-caps="${gw.id}">
+        ${renderGatewayCapability(caps, 'SCALE', '地磅 SCALE')}
+        ${renderGatewayCapability(caps, 'LPR', '车牌 LPR')}
+        ${renderGatewayCapability(caps, 'CAMERA', '监控 CAM')}
+        ${renderGatewayCapability(caps, 'BARRIER', '道闸 BARRIER')}
+      </div>
     </header>
     <div id="devices-${gw.id}" ${expanded ? '' : 'hidden'}>${expanded ? renderGatewayDevices(gw, devices) : ''}</div>
   </article>`;

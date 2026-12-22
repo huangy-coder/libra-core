@@ -150,7 +150,14 @@ function buildAmisRuntimeContext(input = {}) {
 
   const liveTpl = !input.tpl && live && typeof getReceiptTemplate === 'function' && getReceiptTemplate(live);
   const studio = !input.tpl && !liveTpl && typeof amisContext === 'function' ? amisContext() : {};
-  const tpl = input.tpl || liveTpl || studio.tpl;
+  const tpl = input.tpl || liveTpl || studio.tpl ||
+    (rec.orderId && typeof getReceiptTemplate === 'function' && getReceiptTemplate(rec));
+  const evaluation = typeof evaluateGatewayForTemplate === 'function' && typeof getGatewayCapabilities === 'function'
+    ? evaluateGatewayForTemplate(tpl, session?.activeGatewayId) : null;
+  const capabilities = evaluation?.caps;
+  const gateway = capabilities && {
+    id: capabilities.gatewayId, station: capabilities.station, isMobile: capabilities.isMobile, capabilities, evaluation
+  };
   const steps = input.steps || (tpl?.flow?.edges && typeof getWorkbenchSteps === 'function'
     ? getWorkbenchSteps(tpl) : tpl?.flow?.nodes?.filter(n => n.type === 'task') || []);
   const activeNode = steps[rec.step ?? 0];
@@ -163,7 +170,7 @@ function buildAmisRuntimeContext(input = {}) {
   const formValues = input.formValues ?? (live ? rec.formValues : session?.amisPreviewValues) ?? {};
   const staticData = page.staticData || {};
   const blocks = typeof allAmisBlocks === 'function' ? allAmisBlocks(page) : page.blocks || [];
-  const orderKey = tpl?.orderKey ?? input.orderKey ?? mat?.templateKey;
+  const orderKey = tpl?.orderKey ?? input.orderKey ?? 'mix';
   const sample = typeof getOrderOrDefault === 'function' ? getOrderOrDefault(orderKey) : {};
   const gross = Number(rec.gross ?? rec.grossKg ?? sample.gross ?? prj.scaleIdleKg ?? 0);
   const tare = Number(rec.tare ?? rec.tareKg ?? sample.tare ?? 0);
@@ -175,8 +182,12 @@ function buildAmisRuntimeContext(input = {}) {
     stationShort: prj.stationShort || prj.station, gatewayId: prj.gatewayId, alarmPolicy: prj.alarmPolicy,
     operator: prj.operator ?? session?.userName ?? prj.manager, weightKg: prj.weightKg ?? prj.scaleIdleKg ?? gross
   };
+  const orderMode = ord.receivingMode || 'weighbridge_std';
+  const receiptMode = rec.receivingMode || orderMode;
+  const receivingModeLabel = modeId => typeof getReceivingMode === 'function' ? getReceivingMode(modeId).label : modeId;
   const order = {
     id: ord.id || rec.orderId || sample.code, sitePart: ord.sitePart ?? sample.note,
+    receivingMode: orderMode, receivingModeLabel: receivingModeLabel(orderMode),
     plannedQty: ord.plannedQty ?? sample.planned ?? 0, receivedQty: ord.receivedQty ?? sample.base ?? 0,
     expectedDate: ord.expectedDate ?? (typeof DAY === 'string' ? DAY : '')
   };
@@ -189,7 +200,8 @@ function buildAmisRuntimeContext(input = {}) {
   const id = rec.id || 'REC-PREVIEW';
   const plate = rec.plate || (camKey === 'steel' ? '浙A·9H561' : '浙A·6K327');
   const receipt = {
-    id, plate, grossKg: gross, tareKg: tare, netKg, captures: rec.captures ?? 0,
+    id, plate, declared: ship, grossKg: gross, tareKg: tare, netKg, captures: rec.captures ?? 0,
+    receivingMode: receiptMode, receivingModeLabel: receivingModeLabel(receiptMode),
     stepLabel: rec.stepLabel || activeNode?.label || node?.label || '进场称重',
     frontPhotoUrl: `libra://camera/${camKey}/front`, rearPhotoUrl: `libra://camera/${camKey}/rear`,
     deliveryNoteImg: buildDeliveryNoteDataUri({
@@ -201,18 +213,20 @@ function buildAmisRuntimeContext(input = {}) {
 
   const stage = node?.capabilityId === 'cap_weigh_tare' ? 'tare' : 'gross';
   const result = chain && typeof executeLiteFlowChain === 'function'
-    ? executeLiteFlowChain(chain, { orderKey, gross, tare, ship, stage, formValues })
+    ? executeLiteFlowChain(chain, { orderKey, gross, tare, ship, stage, formValues, gateway,
+        plate, captures: receipt.captures, material: mat || material, deduct: rec.deduct })
     : typeof computeTemplateQuantity === 'function' ? computeTemplateQuantity(tpl, gross, tare, ship, formValues) : {};
   const outputs = {
-    resultCode: result.resultCode ?? 'PASS', netKg: result.net ?? netKg,
+    resultCode: evaluation?.status === 'fault' ? 'DEVICE_FAULT' : evaluation?.status === 'blocked' ? 'BLOCKED' : result.resultCode ?? 'PASS',
+    netKg: result.net ?? netKg,
     computedQty: result.computedQty ?? result.value ?? netKg / material.density,
     diffPct: result.diffPct ?? result.deviation ?? 0, tolerance: result.tolerance ?? contract?.tolerancePct ?? 2,
     formulaText: result.formulaText || `${gross} kg − ${tare} kg = ${netKg} kg`,
     proofMode: result.proofMode ?? '双向抓拍', slumpMm: Number(result.slumpMm ?? formValues.slumpMm ?? 175)
   };
   const initData = { ...staticData, projectId: project.id, projectName: project.shortName,
-    station: project.stationShort, operator: project.operator, weightKg: project.weightKg };
-  const sections = { receipt, order, material, supplier, chain: outputs, form: { ...formValues }, data: initData, project };
+    station: gateway?.station || project.stationShort, operator: project.operator, weightKg: project.weightKg };
+  const sections = { receipt, order, material, supplier, chain: outputs, form: { ...formValues }, data: initData, project, gateway };
   // Match the controls' initial display without recording untouched defaults as submitted form values.
   const defaults = Object.fromEntries(blocks.filter(b => b.name && b.defaultValue != null).map(b => [b.name, b.defaultValue]));
   const data = { ...defaults, ...initData, ...formValues, ...sections };
@@ -229,11 +243,14 @@ function buildAmisRuntimeContext(input = {}) {
     { id: 'receipt', label: '当前过磅单与抓拍影像', icon: 'Truck', vars: vars({
       'receipt.frontPhotoUrl': '车头抓拍全景图', 'receipt.rearPhotoUrl': '车尾抓拍俯拍图',
       'receipt.deliveryNoteImg': '随车送货单扫描件', 'receipt.eSignImg': '司机电子签名图',
+      'receipt.receivingMode': '本次收货方式编码', 'receipt.receivingModeLabel': '本次收货方式',
+      'receipt.declared': '申报数量',
       'receipt.id': '过磅单编号', 'receipt.plate': '车牌号', 'receipt.grossKg': '毛重 (kg)',
       'receipt.tareKg': '皮重 (kg)', 'receipt.netKg': '净重 (kg)', 'receipt.captures': '抓拍组数', 'receipt.stepLabel': '当前作业步骤'
     }) },
     { id: 'order', label: '关联要货订单与物料', icon: 'ClipboardList', vars: vars({
       'order.id': '要货订单编号', 'order.sitePart': '施工部位', 'order.remainingQty': '订单剩余可收量',
+      'order.receivingMode': '订单收货方式编码', 'order.receivingModeLabel': '订单收货方式',
       'order.plannedQty': '计划数量', 'order.receivedQty': '已收数量', 'order.expectedDate': '预计到货日期',
       'material.name': '物料名称', 'material.spec': '物料规格', 'material.unit': '计量单位', 'material.density': '换算密度',
       'supplier.name': '供应商名称', 'supplier.shortName': '供应商简称'
@@ -248,10 +265,15 @@ function buildAmisRuntimeContext(input = {}) {
     ] },
     { id: 'project', label: '项目与值班环境', icon: 'HardHat', vars: vars({
       'project.id': '项目编号', 'project.name': '项目名称', 'project.shortName': '项目简称',
-      'project.station': '磅房名称', 'project.stationShort': '磅房简称', 'project.gatewayId': '网关编号',
+      'project.station': '磅房名称', 'project.stationShort': '磅房简称', 'project.gatewayId': '项目默认网关',
+      'gateway.id': '当前网关编号', 'gateway.station': '当前作业点', 'gateway.isMobile': '无网关移动态',
+      'gateway.capabilities.SCALE': '地磅状态', 'gateway.capabilities.LPR': '车牌识别状态',
+      'gateway.capabilities.CAMERA': '监控状态', 'gateway.capabilities.cameraChannels': '监控在线路数',
+      'gateway.capabilities.BARRIER': '道闸状态', 'gateway.evaluation.degradeMode': '网关运行模式',
+      'gateway.evaluation.label': '模板适配结论',
       'project.alarmPolicy': '告警策略', 'project.operator': '值班人员', 'project.weightKg': '地磅读数 (kg)'
     }) }
   ];
   const snapshot = JSON.parse(JSON.stringify(sections, amisPreviewJsonValue));
-  return { data, groups, snapshot };
+  return { data, groups, snapshot, gateway };
 }

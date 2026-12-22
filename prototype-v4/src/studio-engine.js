@@ -89,6 +89,7 @@ const QTY_COMPS = new Set(['cmp_net_weight', 'cmp_density_calc', 'cmp_rebar_ton_
 
 function templateNeedsVehicle(tpl) {
   if (!tpl) return false;
+  if (tpl.requiredCaps?.length === 0) return false;
   if (tpl.orderKey && ORDERS[tpl.orderKey]) return true;
   if ((tpl.flow?.nodes || []).some(n => VEHICLE_CAPS.has(n.capabilityId))) return true;
   for (const pg of Object.values(tpl.pages || {})) {
@@ -108,11 +109,66 @@ function templateHasWeighing(tpl) {
   return false;
 }
 
+function getTemplateHardwareReqs(tpl) {
+  const { requiredCaps, optionalCaps } = tpl || {};
+  if (Array.isArray(requiredCaps) && Array.isArray(optionalCaps)) return { requiredCaps, optionalCaps };
+  const weighing = templateHasWeighing(tpl);
+  return {
+    requiredCaps: Array.isArray(requiredCaps) ? requiredCaps : weighing ? ['SCALE'] : [],
+    optionalCaps: Array.isArray(optionalCaps) ? optionalCaps : weighing ? ['LPR', 'DUAL_CAMERA', 'BARRIER'] : ['CAMERA']
+  };
+}
+
+function evaluateGatewayForTemplate(tpl, gatewayId = state.activeGatewayId) {
+  const caps = getGatewayCapabilities(gatewayId);
+  const { requiredCaps, optionalCaps } = getTemplateHardwareReqs(tpl);
+  const result = (status, degradeMode, label, reasons = []) => ({ status, degradeMode, label, reasons, caps });
+  const names = { SCALE: '地磅', LPR: '车牌识别', DUAL_CAMERA: '双路监控', CAMERA: '监控', BARRIER: '道闸' };
+  const statusOf = key => key === 'DUAL_CAMERA'
+    ? (caps.CAMERA === 'OFFLINE' ? 'OFFLINE' : caps.cameraChannels >= 2 ? 'ONLINE' : 'UNCONFIGURED')
+    : caps[key] || 'UNCONFIGURED';
+  const missing = requiredCaps.filter(key => statusOf(key) === 'UNCONFIGURED');
+  if (missing.length) {
+    return result('blocked', 'BLOCKED', '不可用（缺必选硬件）', missing.map(key =>
+      `缺少必选${names[key] || '设备'} ${key}，请切换物理磅房网关或改用非称重模板`));
+  }
+  const offline = requiredCaps.filter(key => statusOf(key) === 'OFFLINE');
+  if (offline.length) {
+    return result('fault', 'FAULT_DEGRADED', '必选设备故障', offline.map(key =>
+      `必选${names[key] || '设备'} ${key} 离线，暂停作业并转人工复核`));
+  }
+  if (!requiredCaps.length) {
+    return result('full', caps.isMobile ? 'MOBILE' : 'FULL', caps.isMobile ? '移动态可用' : '完整可用');
+  }
+  const checkPlate = optionalCaps.includes('LPR');
+  const dual = optionalCaps.includes('DUAL_CAMERA');
+  const checkCamera = dual || optionalCaps.includes('CAMERA');
+  const faults = [];
+  if (checkPlate && caps.LPR === 'OFFLINE') faults.push('已配置 LPR 离线，车牌防作弊核验失效');
+  if (checkCamera && caps.CAMERA === 'OFFLINE') faults.push('已配置 CAMERA 全部离线，影像防作弊留证中断');
+  if (faults.length) return result('fault', 'FAULT_DEGRADED', '设备离线告警（禁止静默降级）', faults);
+
+  const reasons = [];
+  if (checkPlate && caps.LPR === 'UNCONFIGURED') reasons.push('未配置 LPR：自动降级为手工车牌+车头必拍');
+  if (checkCamera && caps.cameraChannels === 0) reasons.push('未配置监控：自动降级为手机拍照留证');
+  else if (dual && caps.cameraChannels === 1) reasons.push('单路监控：自动降级为单路抓拍');
+  return reasons.length ? result('degraded', 'LEGAL_DEGRADE', '自动降级运行', reasons) : result('full', 'FULL', '完整模式');
+}
+
+function evaluateTemplateGatewayMatrix(tpl, projectId = state.currentProjectId) {
+  const rows = getProjectGateways(projectId).map(gw => ({
+    gatewayId: gw.id, name: gw.name, station: gw.station, ...evaluateGatewayForTemplate(tpl, gw.id)
+  }));
+  rows.push({ gatewayId: 'MOBILE_NONE', name: '无网关 / 移动现场', station: '手机 H5 / 现场巡检',
+    ...evaluateGatewayForTemplate(tpl, 'MOBILE_NONE') });
+  return rows;
+}
+
 function findQuantityChain(tpl) {
   if (!tpl?.chains) return null;
   for (const ch of Object.values(tpl.chains)) {
     const items = flattenChainItems(ch.items);
-    if (items.some(it => ['cmp_density_calc', 'cmp_rebar_ton_calc', 'cmp_impurity_deduct', 'cmp_return_damage_calc'].includes(it.compId))) {
+    if (items.some(it => ['cmp_density_calc', 'cmp_rebar_ton_calc', 'cmp_impurity_deduct', 'cmp_return_damage_calc', 'cmp_mobile_qty'].includes(it.compId))) {
       return ch;
     }
   }
@@ -321,15 +377,23 @@ function compileFlowableXml(tpl) {
 }
 
 // ---------- LiteFlow EL Compiler & Unified Execution Engine ----------
+const LPR_ROUTES = {
+  ONLINE: 'cmp_lpr_match',
+  UNCONFIGURED: 'cmp_manual_plate_photo',
+  OFFLINE: 'cmp_lpr_fault_escalate'
+};
+
 function compileLiteFlowEL(chain) {
   if (!chain || !chain.items || !chain.items.length) return '/* 空组件链 */';
+  const component = item => item.compId === 'cmp_lpr_cap_router'
+    ? `SWITCH(${item.compId}).TO(${Object.values(LPR_ROUTES).join(', ')})` : item.compId;
   const parts = [];
   for (const it of chain.items) {
     if (it.type === 'node') {
       if (it.enabled === false) continue;
-      parts.push(it.compId);
+      parts.push(component(it));
     } else if (it.type === 'when') {
-      const active = (it.children || []).filter(c => c.enabled !== false).map(c => c.compId);
+      const active = (it.children || []).filter(c => c.enabled !== false).map(component);
       if (active.length === 1) parts.push(active[0]);
       else if (active.length > 1) parts.push(`WHEN(${active.join(', ')})`);
     } else if (it.type === 'if') {
@@ -382,8 +446,29 @@ function getTemplatePolicySummary(tpl) {
   return out;
 }
 
+// LiteFlow, AMIS and final posting share the actual material's conversion factor.
+function calculateMobileQuantity(values = {}, declared, density, deduct = 0) {
+  const pieces = Number(values.countedPieces);
+  const weight = Number(values.unitWeightKg);
+  const direct = Number(values.directQty);
+  const deduction = Math.max(0, Number(deduct) || 0);
+  let qty = Number(declared) || 0;
+  let basis = `申报量 ${qty}`;
+  if (Number.isFinite(direct) && direct > 0) {
+    qty = direct;
+    basis = `实收数量 ${direct}`;
+  } else if (pieces > 0 && weight > 0 && density > 0 && Number.isFinite(pieces * weight)) {
+    qty = pieces * weight / density;
+    basis = `${pieces} 件 × ${weight} kg ÷ ${density}`;
+  }
+  if (deduction) basis += ` − ${deduction}`;
+  return { qty, finalQty: Math.max(0, qty - deduction), basis };
+}
+
 function executeLiteFlowChain(chain, ctx = {}) {
   const order = getOrderOrDefault(ctx.orderKey);
+  const caps = ctx.gateway?.capabilities || ctx.capabilities ||
+    (typeof getGatewayCapabilities === 'function' ? getGatewayCapabilities() : null);
   const gross = Number(ctx.gross ?? order.gross);
   const tare = Number(ctx.tare ?? order.tare);
   const net = Math.max(0, gross - tare);
@@ -400,7 +485,7 @@ function executeLiteFlowChain(chain, ctx = {}) {
   let tolerance = 2;
   let exceeded = false;
   let formulaParts = [];
-  let proofMode = '双向抓拍';
+  let proofMode = caps?.cameraChannels === 0 ? '手机拍照留证' : caps?.cameraChannels === 1 ? '单路抓拍' : '双向抓拍';
   let gatePassInfo = null;
   const warnings = [];
 
@@ -423,6 +508,27 @@ function executeLiteFlowChain(chain, ctx = {}) {
       entry.output = `订单 ${order.code} 执行中（只读投影有效）`;
     } else if (compId === 'cmp_quota_reserve') {
       entry.output = `额度预留检查通过（上浮容差 ${params.allowOverQuotaPct ?? 0}%）`;
+    } else if (compId === 'cmp_lpr_cap_router') {
+      const status = caps?.LPR || 'ONLINE';
+      const target = LPR_ROUTES[status] || LPR_ROUTES.OFFLINE;
+      entry.output = `LPR=${status} → ${target}`;
+      trace.push(entry);
+      return runSingle(target, params, 'SWITCH');
+    } else if (compId === 'cmp_manual_plate_photo') {
+      const plate = String(ctx.formValues?.manualPlate ?? ctx.plate ?? '').trim();
+      if (!plate || !(ctx.captures > 0)) {
+        resultCode = 'EVIDENCE_REQUIRED';
+        entry.status = 'warn';
+        entry.output = '未配置 LPR，请手工登记车牌并拍摄车头照';
+        warnings.push(entry.output);
+      } else {
+        entry.output = `已核对手工车牌 ${plate} 及车头留证照`;
+      }
+    } else if (compId === 'cmp_lpr_fault_escalate') {
+      resultCode = 'DEVICE_FAULT';
+      entry.status = 'warn';
+      entry.output = 'LPR 离线故障，禁止静默降级，转人工审批复核';
+      warnings.push(entry.output);
     } else if (compId === 'cmp_lpr_match') {
       if (ctx.plateMatch === false && params.strictPlate !== false) {
         entry.status = 'warn';
@@ -437,8 +543,8 @@ function executeLiteFlowChain(chain, ctx = {}) {
       const drift = params.maxDriftKg ?? 20;
       entry.output = `地磅连续稳态 ${sec}.2 秒，最大抖动 4 kg ≤ ${drift} kg`;
     } else if (compId === 'cmp_dual_capture') {
-      proofMode = params.proofMode || '双向抓拍';
-      entry.output = `已触发${proofMode}（含网关可信时间戳水印）`;
+      if (!caps || caps.cameraChannels >= 2) proofMode = params.proofMode || '双向抓拍';
+      entry.output = caps?.cameraChannels === 0 ? '使用手机拍照留证' : `已触发${proofMode}（含网关可信时间戳水印）`;
     } else if (compId === 'cmp_weight_limit') {
       const maxW = Number(params.maxWeightKg ?? 45000);
       const reading = ctx.stage === 'tare' ? tare : gross;
@@ -459,6 +565,30 @@ function executeLiteFlowChain(chain, ctx = {}) {
     } else if (compId === 'cmp_form_validate') {
       const fv = ctx.formValues || {};
       entry.output = `表单服务端校验通过（采集 ${Object.keys(fv).length} 项记录）`;
+    } else if (compId === 'cmp_mobile_qty') {
+      const material = ctx.material || order;
+      const density = material.density || (material.unit === 'm³' ? 2400 : 1000);
+      const { directQty, countedPieces, unitWeightKg } = ctx.formValues || {};
+      const positive = n => Number.isFinite(Number(n)) && Number(n) > 0;
+      const counting = countedPieces != null || unitWeightKg != null;
+      const validPieces = Number.isSafeInteger(Number(countedPieces)) && Number(countedPieces) > 0;
+      if ((directQty != null && !positive(directQty)) || (counting && (!validPieces || !positive(unitWeightKg)))) {
+        resultCode = 'INVALID_QUANTITY';
+        entry.status = 'warn';
+        entry.output = counting ? '请填写正整数件数及大于零的理论单件重' : '实收数量须大于零';
+        formulaParts.push(entry.output);
+        warnings.push(entry.output);
+        trace.push(entry);
+        return;
+      }
+      const mobile = calculateMobileQuantity(ctx.formValues, ship, density, ctx.deduct);
+      precision = material.precision ?? precision;
+      convertedUnit = material.unit;
+      computedQty = Number(mobile.finalQty.toFixed(precision));
+      const output = `${computedQty.toFixed(precision)} ${convertedUnit}`;
+      entry.output = `${mobile.basis} = ${output}`;
+      formulaParts.push(entry.output);
+      calcSteps.push({ name: label, description: mobile.basis, output });
     } else if (compId === 'cmp_hint_note') {
       entry.output = `已展示作业提醒：${params.text || ''}`;
     } else if (compId === 'cmp_extra_confirm') {
@@ -582,6 +712,7 @@ function executeLiteFlowChain(chain, ctx = {}) {
 
   if (chain && chain.items) {
     for (const it of chain.items) {
+      if (['DEVICE_FAULT', 'EVIDENCE_REQUIRED', 'INVALID_QUANTITY'].includes(resultCode)) break;
       if (it.type === 'node') {
         if (it.enabled === false) continue;
         runSingle(it.compId, it.params, 'THEN', it.customName);
@@ -931,6 +1062,24 @@ function renderCameraPair(orderKey, at = '', oneOnly = false) {
   return `<div class="feeds ${oneOnly ? 'one' : ''}">${one(false, '车头全景')}${oneOnly ? '' : one(true, '车尾全景')}</div>`;
 }
 
+function renderPlateCapture(ctx, caps, requirePhoto = true) {
+  const plate = ctx.liveReceipt?.plate || ctx.amisRuntime?.data?.receipt?.plate || ctx.job?.plate || '';
+  if (caps.LPR === 'ONLINE') {
+    return `<div class="row wrap"><span class="tag sage">${ico('ScanLine', 14)}LPR 自动识别</span>
+      <strong class="plateTag">${h(plate || '等待车辆到场')}</strong></div>`;
+  }
+  const offline = caps.LPR === 'OFFLINE';
+  return `<div class="row wrap">
+    <span class="tag ${offline ? 'rust' : 'brass'}">${ico(offline ? 'TriangleAlert' : 'Pencil', 14)}
+      ${offline ? 'LPR 离线故障 · 须审批' : 'LPR 未配置 · 手工降级'}</span>
+    <label class="field"><span>手工录入车牌</span>
+      <input data-amis-field="manualPlate" value="${h(ctx.formValues?.manualPlate ?? plate)}"
+        placeholder="请登记车牌" oninput="writeAmisInput(this, this.value, ${!!ctx.previewOnly})"></label>
+    ${offline ? '<span class="tag rust" role="alert" style="white-space:normal;height:auto">禁止静默降级，请现场拍照并提交审批复核</span>'
+      : requirePhoto ? '<span class="subSmall">车头必拍，请在提交前抓拍留证</span>' : ''}
+  </div>`;
+}
+
 function renderPluginWidgetHtml(block, ctx) {
   const order = getOrderOrDefault(ctx.orderKey);
   const wDef = getWidgetDef(block.type);
@@ -944,18 +1093,35 @@ function renderPluginWidgetHtml(block, ctx) {
   const ctr = ctx.liveContract || null;
   const prj = ctx.liveProject || (typeof getActiveProject === 'function' ? getActiveProject() : SITE);
   const camKey = mat ? mat.camKey : (ctx.orderKey === 'steel' ? 'steel' : 'concrete');
+  const gateway = ctx.gateway || ctx.amisRuntime?.gateway;
+  const caps = gateway?.capabilities || getGatewayCapabilities();
+
+  if (block.type === 'plugin:plate-capture') {
+    return `<div class="widgetBox soft">${badgeHtml}${renderPlateCapture(ctx, caps, block.props?.requirePhotoOnDegrade !== false)}</div>`;
+  }
 
   if (block.type === 'plugin:dual-camera') {
-    const showRear = block.props?.showRear !== false && ctx.proofMode !== '车头抓拍';
+    if (!caps.cameraChannels) {
+      const offline = caps.CAMERA === 'OFFLINE';
+      return `<div class="widgetBox soft">${badgeHtml}
+        <div class="row between wrap">
+          <div><span class="tag ${offline ? 'rust' : 'cobalt'}">${ico('Smartphone', 14)}手机拍照留证</span>
+            <p class="subSmall">${offline ? '监控离线故障，过磅须审批复核' : '当前未接入监控，请拍摄现场实物与单据'}</p></div>
+          ${btn('现场拍照', ctx.previewOnly ? "previewWorkbenchAction('capture')" : 'capturePhoto()', 'Camera', 'sm')}
+        </div></div>`;
+    }
+    const singleChannel = caps.cameraChannels === 1;
+    const showRear = !singleChannel && block.props?.showRear !== false && ctx.proofMode !== '车头抓拍';
     const view = showRear ? (ctx.previewOnly ? state.amisCamView : state.camView) || 'dual' : 'front';
     const isSingle = !showRear || view !== 'dual';
     const ts = ctx.at || clockNow();
     return `<div class="widgetBox wbWidgetCam">${badgeHtml}
+      ${singleChannel ? '<span class="tag brass" style="margin-bottom:6px">单路监控降级运行</span>' : ''}
       <div class="wbCamPair ${isSingle ? 'single' : ''}">
         ${view !== 'rear' ? `
           <button type="button" class="camTile ${camKey}" onclick="zoomCamera('${camKey}', false, '${ts}')">
             <span class="photo"></span>
-            <span class="camTag"><i class="liveDot"></i>CAM-01 车头全景</span>
+            <span class="camTag"><i class="liveDot"></i>${singleChannel ? '单路抓拍' : 'CAM-01 车头全景'}</span>
             <span class="camStamp">${DAY} <span class="liveClock">${ts}</span></span>
             <span class="camZoomHint">${ico('Maximize2', 12)}点击放大</span>
           </button>` : ''}
@@ -971,6 +1137,20 @@ function renderPluginWidgetHtml(block, ctx) {
   }
 
   if (block.type === 'plugin:weigh-meter') {
+    const station = gateway?.station || caps.station || prj.stationShort || prj.station;
+    const [tone, lpr] = caps.LPR === 'ONLINE' ? ['sage', 'LPR 自动识别'] :
+      caps.LPR === 'OFFLINE' ? ['rust', 'LPR 离线故障 · 须审批'] : ['brass', 'LPR 未配置 · 手工降级'];
+    const manual = caps.LPR === 'UNCONFIGURED' && caps.SCALE === 'ONLINE' &&
+      !allAmisBlocks(ctx.page, true).some(b => b.type === 'plugin:plate-capture');
+    const status = `<div class="row wrap" style="margin-bottom:6px">
+      <span class="subSmall">${h(station)}</span>
+      ${manual ? renderPlateCapture(ctx, caps) : `<span class="tag ${tone}">${lpr}</span>`}
+    </div>`;
+    if (caps.SCALE !== 'ONLINE') {
+      return `<div class="meterWrap">${badgeHtml}${status}
+        <div class="amisAlert warning" role="alert">${caps.SCALE === 'OFFLINE'
+          ? '地磅离线故障，暂停过磅并提交审批复核' : '缺少必选地磅 SCALE，请切换物理磅房网关或改用非称重模板'}</div></div>`;
+    }
     const isTare = block.props?.stage === 'tare' || ctx.stage === 'tare';
     const reading = rec
       ? (isTare ? rec.tare : rec.gross)
@@ -978,7 +1158,7 @@ function renderPluginWidgetHtml(block, ctx) {
     const stableSec = ctx.stableSeconds ?? 3;
     const camView = (ctx.previewOnly ? state.amisCamView : state.camView) || 'dual';
     const switchView = ctx.previewOnly ? 'setAmisCamView' : 'setCamView';
-    return `<div class="meterWrap">${badgeHtml}
+    return `<div class="meterWrap">${badgeHtml}${status}
       <section class="scaleInstrument">
         <div class="scaleBezelMain">
           <div>
@@ -988,15 +1168,15 @@ function renderPluginWidgetHtml(block, ctx) {
           <div class="scaleCurveWrap" ${block.props?.showCurve === false ? 'hidden' : ''}>
             ${typeof weighCurveSvg === 'function' ? weighCurveSvg() : renderWeighGraphSvg()}
             <div class="scaleCurveFoot">
-              <span>过去 30 秒地磅采样曲线 · ${h(prj.stationShort || prj.station || '1 号磅房')}</span>
+              <span>过去 30 秒地磅采样曲线</span>
               <span>零点漂移 0 kg | 回零防作弊校验通过</span>
             </div>
           </div>
-          <div class="camSeg" aria-label="监控画面切换">
+          ${caps.cameraChannels >= 2 ? `<div class="camSeg" aria-label="监控画面切换">
             <button type="button" class="${camView === 'dual' ? 'on' : ''}" onclick="${switchView}('dual')">双路</button>
             <button type="button" class="${camView === 'front' ? 'on' : ''}" onclick="${switchView}('front')">车头</button>
             <button type="button" class="${camView === 'rear' ? 'on' : ''}" onclick="${switchView}('rear')">车尾</button>
-          </div>
+          </div>` : ''}
         </div>
         <div class="scaleRulerWrap">${typeof calibrationRulerSvg === 'function' ? calibrationRulerSvg(64) : ''}</div>
       </section>
@@ -1103,7 +1283,7 @@ function renderPluginWidgetHtml(block, ctx) {
     const fieldName = block.name || 'eSign';
     const signed = amisFieldValue({ ...block, name: fieldName }, ctx.formValues || {}, ctx.page, ctx);
     return `<div class="widgetBox esignBox">${badgeHtml}
-      <div class="row between"><span class="fieldLabel">${h(block.label)} <small class="muted">(${h(block.props?.signerRole || '现场签字')})</small></span>
+      <div class="row between"><span class="fieldLabel">${h(block.label)}${block.required ? '<em class="req">*</em>' : ''} <small class="muted">(${h(block.props?.signerRole || '现场签字')})</small></span>
       ${signed ? tag('已签名存证', 'green', true) : tag('待签字', 'gray')}</div>
       <div class="esignPad ${signed ? 'signed' : ''}">
         ${signed
@@ -2054,6 +2234,7 @@ function renderAmisWorkbench(pg, context) {
   }
   // Reuse one evaluation of the bound chain and offline documents for this render, including nested slots.
   ctx.amisRuntime = buildAmisRuntimeContext(ctx);
+  ctx.gateway = ctx.amisRuntime.gateway;
   const region = (key, html) => design ? renderAmisRegion(key, html) : html;
   const version = !previewOnly ? `<span class="tag cobalt">${ico('PanelsTopLeft', 12)}${h(tpl.name)} V${tpl.version}</span>
     ${canEdit ? `<button type="button" class="btn sm ghost" onclick="openPageDesignerForReceipt('${tpl.key}', '${pg.id}')">${ico('Pencil', 13)}定制此页</button>` : ''}` : '';

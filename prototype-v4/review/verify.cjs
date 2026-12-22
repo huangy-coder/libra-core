@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
+const { isDeepStrictEqual } = require('util');
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const ROOT = path.resolve(__dirname, '..');
@@ -17,6 +18,11 @@ function startServer() {
       if (req.url === '/proof/REC-261217-1048.svg') {
         res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
         return res.end(testSvg);
+      }
+      // Exercise the real image error handler without generating a network error in Chrome.
+      if (req.url === '/proof/broken.png') {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        return res.end('invalid PNG');
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(html);
@@ -69,6 +75,11 @@ async function connectCDP(port) {
         else res(msg.result);
       } else if (msg.method === 'Runtime.exceptionThrown') {
         errors.push(msg.params.exceptionDetails.text + ' ' + (msg.params.exceptionDetails.exception?.description || ''));
+      } else if (msg.method === 'Runtime.consoleAPICalled' && ['error', 'assert'].includes(msg.params.type)) {
+        errors.push(`[console.${msg.params.type}] ` + msg.params.args.map(arg => arg.value ?? arg.description).join(' '));
+      } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
+        const { source, text, url } = msg.params.entry;
+        errors.push(`[${source}] ${text} ${url || ''}`);
       }
     };
     const send = (method, params = {}) => new Promise((res, rej) => {
@@ -79,6 +90,7 @@ async function connectCDP(port) {
 
     await send('Page.enable');
     await send('Runtime.enable');
+    await send('Log.enable');
     const viewport = { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false };
     await send('Emulation.setDeviceMetricsOverride', viewport);
     await sleep(450);
@@ -115,7 +127,7 @@ async function connectCDP(port) {
         gateways: state.adminTab === 'gateways',
         top: document.querySelector('.adminTop')?.innerText || '',
         topPicker: !!document.querySelector('.adminTop select'),
-        overflow: [...document.querySelectorAll('.adminContent :is(.tableShell, .toolbarRow, .gwCard, .gwTelemetry, .gwDeviceTable, .studioPageHead, .designHead), .aeToolbar, .aeWorkspace, .aeDrawerBody, .aeInspectorBody, .aeRegionAction, .aeBlockActions, .aeEmptyPage, .aeCanvas, .aePage, .wbPageLayout, .wbPageAside, .wbPageMain, .wbPageBody, .amisGrid, .amisColumns, .amisBlockInner, .wbStandaloneRibbon, .wbActionRow, .scaleBezelMain')]
+        overflow: [...document.querySelectorAll('.adminContent :is(.tableShell, .tableCard .scroll, .toolbarRow, .gwCard, .gwTelemetry, .gwDeviceTable, .gwCaps, .gwMatrix, .gwFit, .studioPageHead, .designHead), .aeToolbar, .aeWorkspace, .aeDrawerBody, .aeInspectorBody, .aeRegionAction, .aeBlockActions, .aeEmptyPage, .aeCanvas, .aePage, .wbPageLayout, .wbPageAside, .wbPageMain, .wbPageBody, .amisGrid, .amisColumns, .amisBlockInner, .wbStandaloneRibbon, .wbActionRow, .scaleBezelMain, .wbGatewayBar, .wbGuardReason')]
           .filter(el => el.scrollWidth > el.clientWidth)
           .map(el => el.className + ' ' + el.scrollWidth + ' > ' + el.clientWidth)
       })`);
@@ -140,10 +152,14 @@ async function connectCDP(port) {
       el.value = ${JSON.stringify(value)};
       el.dispatchEvent(new Event('${event}', {bubbles: true}));
     })()`);
-    const checkClerk = async (expr, label) => {
-      if (!await evalJs(expr)) errors.push(`[CLERK] ${label} failed`);
-      else console.log(`[CLERK] ${label} OK`);
+    const check = group => async (expr, label) => {
+      if (!await evalJs(expr)) errors.push(`[${group}] ${label} failed`);
+      else console.log(`[${group}] ${label} OK`);
     };
+    const checkClerk = check('CLERK');
+    const checkReceiving = check('RECEIVING');
+    const checkGateway = check('GATEWAYS');
+    const checkAmis = check('AMIS');
 
     const assertFullBleedWorkbench = async label => {
       const view = await evalJs(`(() => {
@@ -153,7 +169,7 @@ async function connectCDP(port) {
         const css = getComputedStyle(page);
         const nav = document.querySelectorAll('.clerkNav').length;
         const tab = bar.querySelector('nav,[role=tab]') || /要货订单|过磅收货台/.test(bar.innerText);
-        const overflow = [...document.querySelectorAll('.clerkShell,.slimBar,.wbLivePage,.wbPageLayout,.wbPageMain,.wbPageAside,.wbPageBody,.wbPageDock,.wbSteps,.wbActionRow,.amisGrid,.amisBlockInner,.scaleBezelMain')]
+        const overflow = [...document.querySelectorAll('.clerkShell,.slimBar,.wbLivePage,.wbPageLayout,.wbPageMain,.wbPageAside,.wbPageBody,.wbPageDock,.wbSteps,.wbActionRow,.amisGrid,.amisBlockInner,.scaleBezelMain,.wbGatewayBar,.wbGuardReason,.slideSheet,.sheetContent,.stepExecList,.stageDraftSheet,.esignPad')]
           .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className);
         return { nav, tab: !!tab, brandOnly: bar.querySelector('.barLeft').children.length === 1 &&
             bar.querySelector('.barLeft .brandName')?.textContent === 'Libra',
@@ -170,12 +186,13 @@ async function connectCDP(port) {
       }
     };
 
-    const assertMobileWorkbench = async label => {
+    const assertMobileWorkbench = async (label, exercise) => {
       await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
       try {
         await sleep(100);
         await assertFullBleedWorkbench(label + ' mobile');
         await checkClerk('innerWidth === 390 && innerHeight === 844', 'mobile viewport stays at 390 × 844');
+        if (exercise) await exercise();
       } finally {
         await send('Emulation.setDeviceMetricsOverride', viewport);
       }
@@ -215,6 +232,10 @@ async function connectCDP(port) {
 
     // Orders, queue and receipt history are drawers on the live designer page.
     await checkClerk(`state.activeReceiptId === 'REC-261217-1048' && !document.querySelector('.slideSheet')`, 'land directly on entry weighing');
+    await checkReceiving(`getProjectOrders().length === 5 && getProjectReceipts().length === 6 &&
+      getActiveReceipts().length === 4 && getActiveReceipts().some(r =>
+        r.id === 'REC-261217-1051' && r.orderId === 'ORD-2612-021' && r.receivingMode === 'manual_count')`,
+      'PRJ-001 includes the active manual-count receipt among its five orders');
     await assertMobileWorkbench('05-clerk-workbench-step1');
     await evalJs(`toggleClerkSheet('queue')`);
     await checkClerk(`document.querySelectorAll('.slideSheet .queueRow').length === getActiveReceipts().length &&
@@ -241,10 +262,14 @@ async function connectCDP(port) {
     const orderCount = await evalJs('getProjectOrders().length');
     await click('.orderToolbar .primary');
     await checkClerk(`$('layer').open && !!$('noContract')`, 'orders drawer opens new order form');
+    await setInput('#noReceivingMode', 'weighbridge_inspect', 'change');
+    await checkClerk(`$('noModeTplHint').innerText.includes('混凝土加检收货')`, 'new order previews the selected receiving mode');
     await click('#layer .mFoot .primary');
     await checkClerk(`getProjectOrders().length === ${orderCount + 1} && state.clerkSheet === 'orders' &&
       document.querySelector('.orderRow').dataset.orderId === getProjectOrders()[0].id &&
       !!document.querySelector('.orderRow [data-order-action="dispatch"]')`, 'new order appears immediately with dispatch action');
+    await checkClerk(`getProjectOrders()[0].receivingMode === 'weighbridge_inspect' &&
+      getOrderTemplate(getProjectOrders()[0]).key === 'inspection'`, 'new order retains its receiving mode');
     await click('.sheetHead button');
     await evalJs(`$('toast').classList.remove('open')`);
     await assertIncludes('商品混凝土收货 V3', 'clerk-wb-step1');
@@ -287,8 +312,8 @@ async function connectCDP(port) {
     console.log(`[ADMIN] ${adminView.top} | suppliers + settlement grouped=${grouped} | 当前视角=${adminView.current} | company templates=${adminView.templates}`);
     if (!grouped) errors.push('供应侧结算 and 供应商管理 must share one sidebar group');
     if (!adminView.tabs.includes('网关管理') || adminView.tabs.includes('设备管理')) errors.push('Admin sidebar must use 网关管理');
-    if (adminView.counts.join(',') !== '1 网关 · 5 设备,1 网关 · 3 设备,1 网关 · 2 设备') errors.push('Wrong gateway/device totals in project rows');
-    if (adminView.templates !== '6') errors.push('Expected four shared and two project-specific templates company-wide');
+    if (adminView.counts.join(',') !== '2 网关 · 7 设备,1 网关 · 3 设备,1 网关 · 2 设备') errors.push('Wrong gateway/device totals in project rows');
+    if (adminView.templates !== '8') errors.push('Expected six shared and two project-specific templates company-wide');
     if (adminView.current) errors.push('Unexpected 当前视角 badge in project rows');
     await snap('18-admin-projects.png');
 
@@ -332,22 +357,45 @@ async function connectCDP(port) {
     })`);
     const expectedCards = {
       'GW-EAST-01': ['DEV-WB01', 'DEV-LPR1', 'DEV-CAM1', 'DEV-CAM2', 'DEV-XJ08'],
+      'GW-EAST-02': ['DEV-WB04', 'DEV-CAM4'],
       'GW-SOUTH-02': ['DEV-WB02', 'DEV-LPR2', 'DEV-CAM3'],
       'GW-WEST-03': ['DEV-WB03', 'DEV-LPR3']
     };
+    const gatewayCount = Object.keys(expectedCards).length;
+    const deviceCount = Object.values(expectedCards).flat().length;
     const network = await readGateways();
     console.log(`[GATEWAYS] 网关管理, ${network.filter}, sidebar=${network.sidebar}, ${network.metrics.join(' | ')}, ${JSON.stringify(network.cards)}`);
-    if (network.filter !== 'all' || network.sidebar !== 3 || network.metrics.join(',') !== '3台,3 / 3 台,10台,90.0%' ||
+    if (network.filter !== 'all' || network.sidebar !== gatewayCount || network.metrics.join(',') !== '4台,4 / 4 台,12台,91.7%' ||
         JSON.stringify(network.cards) !== JSON.stringify(expectedCards)) errors.push('Unexpected company gateway inventory');
-    if (!await evalJs(`state.devices.length === 10 && state.devices.every(d => {
+    if (!await evalJs(`state.gateways.length === ${gatewayCount} && state.devices.length === ${deviceCount} && state.devices.every(d => {
       const gw = getGateway(d.gatewayId);
       return gw && gw.projectId === d.projectId && gw.station === d.station;
     })`)) errors.push('Every physical device must match its gateway project and station');
     for (const label of ['试运行', '待联调', '10.25.1.14:8000', 'Rust v1.4.2', 'Rust v1.4.0']) await assertIncludes(label, 'gateways');
+    const checkProfile = (id, lpr, cameras, barrier) => checkGateway(`(() => {
+      const profile = document.querySelector('[data-gateway-caps="${id}"]');
+      const caps = getGatewayCapabilities('${id}');
+      const has = (key, status, label) => {
+        const tag = profile?.querySelector('[data-capability="' + key + '"]');
+        return caps[key] === status && tag?.dataset.capState === status && tag.innerText.includes(label);
+      };
+      const labels = { ONLINE: '在线', UNCONFIGURED: '未配置', OFFLINE: '离线故障' };
+      return has('SCALE','ONLINE','在线') && has('LPR','${lpr}',labels.${lpr}) &&
+        has('BARRIER','${barrier}',labels.${barrier}) && caps.cameraChannels === ${cameras} &&
+        has('CAMERA', '${cameras ? 'ONLINE' : 'UNCONFIGURED'}', '${cameras ? cameras + '路在线' : '未配置'}');
+    })()`, `${id} SCALE=ONLINE LPR=${lpr} CAMERA=${cameras}路 BARRIER=${barrier}`);
+    await checkProfile('GW-EAST-01', 'ONLINE', 2, 'ONLINE');
+    await checkProfile('GW-EAST-02', 'UNCONFIGURED', 1, 'UNCONFIGURED');
+    await checkProfile('GW-SOUTH-02', 'ONLINE', 1, 'ONLINE');
+    await checkProfile('GW-WEST-03', 'OFFLINE', 0, 'UNCONFIGURED');
     await snap('24-admin-gateways.png', true);
+    await click('[data-device-fault="DEV-LPR1"]');
+    await checkProfile('GW-EAST-01', 'OFFLINE', 2, 'ONLINE');
+    await click('[data-device-fault="DEV-LPR1"]');
+    await checkProfile('GW-EAST-01', 'ONLINE', 2, 'ONLINE');
 
     await evalJs(`$('toggle-GW-EAST-01').click()`);
-    if (await evalJs(`document.querySelectorAll('.gwDeviceTable').length`) !== 2) errors.push('Collapsing one gateway must leave two device tables');
+    if (await evalJs(`document.querySelectorAll('.gwDeviceTable').length`) !== gatewayCount - 1) errors.push('Collapsing one gateway must leave three device tables');
     await evalJs(`$('toggle-GW-EAST-01').click()`);
     if ((await readGateways()).cards['GW-EAST-01'].length !== 5) errors.push('Gateway did not expand');
     await evalJs(`pingSingleGateway('GW-EAST-01')`);
@@ -359,14 +407,14 @@ async function connectCDP(port) {
     await changeProject('.gwFilters select', 'PRJ-002');
     const south = await readGateways();
     console.log(`[GATEWAYS] ${south.filter} ${JSON.stringify(south.cards)}, sidebar=${south.sidebar}, workspace=${south.workspace}`);
-    if (south.sidebar !== 3 || south.workspace !== network.workspace || south.metrics[2] !== '3台' ||
+    if (south.sidebar !== gatewayCount || south.workspace !== network.workspace || south.metrics[2] !== '3台' ||
         JSON.stringify(south.cards) !== JSON.stringify({ 'GW-SOUTH-02': expectedCards['GW-SOUTH-02'] })) {
       errors.push('PRJ-002 filter should show the south gateway and its three devices only');
     }
     await evalJs(`pingAllGateways()`);
     if (!await evalJs(`state.gateways.every(gw => gw.lastHeartbeat === '刚刚')`)) errors.push('Network heartbeat missed gateways outside the filter');
     await changeProject('.gwFilters select', 'all');
-    for (const [label, count] of [['在线', 2], ['试运行', 1], ['离线', 0], ['全部', 3]]) {
+    for (const [label, count] of [['在线', 3], ['试运行', 1], ['离线', 0], ['全部', gatewayCount]]) {
       await evalJs(`[...document.querySelectorAll('.gwFilters button')].find(el => el.innerText.startsWith('${label}')).click()`);
       if (Object.keys((await readGateways()).cards).length !== count) errors.push(`Incorrect ${label} gateway filter`);
     }
@@ -375,6 +423,40 @@ async function connectCDP(port) {
       await evalJs(`setAdminTab('projects'); ${route}`);
       if (!await evalJs(`state.adminTab === 'gateways' && document.querySelector('.adminTop strong').textContent === '网关管理'`)) errors.push(`Invalid route: ${route}`);
     }
+
+    // The catalog and publish dialog must agree on every project-local gateway, including MOBILE_NONE.
+    const matrix = '[data-section="gateway-compat-matrix"]';
+    const matrixPicker = matrix + ' [data-matrix-template]';
+    const mixRows = [
+      ['GW-EAST-01', 'full', '完整模式'],
+      ['GW-EAST-02', 'degraded', '自动降级运行'],
+      ['MOBILE_NONE', 'blocked', '不可用']
+    ];
+    const mobileRows = [
+      ['GW-EAST-01', 'full', '完整模式'],
+      ['GW-EAST-02', 'full', '完整模式'],
+      ['MOBILE_NONE', 'full', '移动态可用']
+    ];
+    const checkMatrix = (section, expected, label) => checkGateway(`(() => {
+      const table = document.querySelector('${section}');
+      const rows = ${JSON.stringify(expected)};
+      return table?.checkVisibility() && table.scrollWidth <= table.clientWidth &&
+        table.querySelectorAll('[data-matrix-gateway]').length === rows.length &&
+        rows.every(([id, status, label]) => {
+          const row = table.querySelector('[data-matrix-gateway="' + id + '"]');
+          return row?.dataset.status === status && row.innerText.includes(label);
+        });
+    })()`, label);
+    await evalJs(`setAdminTab('templates', 'PRJ-001'); $('toast').classList.remove('open')`);
+    await setInput(matrixPicker, 'mix', 'change');
+    await checkMatrix(matrix, mixRows, 'PRJ-001 mix matrix shows full, degraded and blocked');
+    await snap('25-admin-gateway-matrix.png');
+    for (const key of ['mobile_count', 'mobile_direct']) {
+      await setInput(matrixPicker, key, 'change');
+      await checkMatrix(matrix, mobileRows, key + ' supports MOBILE_NONE and both physical gateways');
+    }
+    await setInput(matrixPicker, 'mix', 'change');
+    await checkMatrix(matrix, mixRows, 'switching back to mix restores hardware requirements');
 
     // Create a 4th project and confirm isolation plus automatic gateway and weighbridge registration.
     await evalJs(`setAdminTab('projects')`);
@@ -385,7 +467,7 @@ async function connectCDP(port) {
       const project = state.projects.at(-1);
       const [gw] = getProjectGateways(project.id);
       const [device] = getProjectDevices(project.id);
-      return state.gateways.length === 4 && state.devices.length === 11 &&
+      return state.gateways.length === ${gatewayCount + 1} && state.devices.length === ${deviceCount + 1} &&
         gw.id === project.gatewayId && device.type === '称重仪表' && device.gatewayId === gw.id && device.station === gw.station;
     })()`)) errors.push('New project must add a gateway with a mounted weighbridge');
 
@@ -413,10 +495,40 @@ async function connectCDP(port) {
     if (contracts2.filter !== 'PRJ-002' || contracts2.count !== 2 || !contracts2.allInProject2) errors.push('Project shortcut failed to filter contracts');
     await changeProject('.toolbarRow select', 'all');
     if ((await readLedger()).count !== 7) errors.push('Clearing contract filter did not restore company totals');
+
+    const bindings = '[data-section="receiving-mode-bindings"]';
+    const standardPicker = `${bindings} select[data-receiving-mode="weighbridge_std"]`;
+    const checkModeBindings = async (projectId, inspectionKey) => {
+      const expected = [
+        ['weighbridge_std', '地磅标准过磅', 'mix'],
+        ['weighbridge_inspect', '过磅加检收货', inspectionKey],
+        ['weighbridge_direct', '地磅净重直收', 'steel'],
+        ['return_outbound', '离场复磅退租', 'return'],
+        ['manual_count', '非称重 · 人工点数验收', 'mobile_count'],
+        ['mobile_photo', '非称重 · 移动拍照直收', 'mobile_direct']
+      ];
+      await checkReceiving(`(() => {
+        const section = document.querySelector('${bindings}');
+        const modes = ${JSON.stringify(expected)};
+        return state.currentProjectId === '${projectId}' && section?.querySelectorAll('tbody tr').length === modes.length &&
+          modes.every(([mode, label, key]) => {
+            const picker = section.querySelector('select[data-receiving-mode="' + mode + '"]');
+            const cell = picker?.closest('tr').cells[0];
+            const requirement = key.startsWith('mobile_') ? '无网关依赖' : '需地磅 SCALE';
+            return picker?.value === key && cell.querySelector('b')?.innerText.trim() === label &&
+              cell.innerText.includes(requirement);
+          });
+      })()`, projectId + ' shows all six receiving modes, hardware requirements and project templates');
+    };
     await openProject2('配模板');
     if (await evalJs(`document.querySelector('.studioPageHead select').value`) !== 'PRJ-002') errors.push('Project shortcut failed to select PRJ-002 templates');
     await assertIncludes('高架箱梁 C50 商混收货', 'prj2-templates');
     await assertIncludes('默认告警策略：仅留证放行', 'prj2-alarm-policy');
+    await checkModeBindings('PRJ-002', 'c50_bridge');
+    await checkMatrix(matrix, [['GW-SOUTH-02', 'degraded', '自动降级运行'], ['MOBILE_NONE', 'blocked', '不可用']],
+      'PRJ-002 matrix excludes both east gateways');
+    await checkReceiving(`getReceiptTemplate(getReceiptById('REC-261217-2012')).key === 'c50_bridge'`,
+      'PRJ-002 inspection resolves to the C50 project template');
     await snap('20-admin-project2-templates.png');
 
     // Switch to Clerk in PRJ-002 and verify project isolation (Station + Orders + Workbench)!
@@ -435,26 +547,57 @@ async function connectCDP(port) {
     await evalJs(`document.querySelector('.slimBar .barRight button').click();`);
     if (await evalJs('state.screen') !== 'admin') errors.push('Clerk preview did not return to the admin console');
 
-    // 4. Switch back to PRJ-001 -> Full Workbench Page Designer -> Publish V4 -> Verify LIVE in Clerk Workbench!
+    // Company materials have no template field, including after a project publishes a new version.
+    const checkMaterials = label => checkReceiving(`(() => {
+      const table = document.querySelector('.ledgerTable');
+      const txt = document.querySelector('.adminContent').innerText;
+      return table?.tBodies[0].rows.length === state.materials.length &&
+        table.tHead.innerText.includes('计量换算规则') && table.innerText.includes('商品混凝土 C35') &&
+        !table.innerText.includes('模板') && !txt.includes('默认绑定编排模板') && !txt.includes('平台已编排模板') &&
+        state.materials.every(m => !('templateKey' in m));
+    })()`, label);
     await evalJs(`setAdminTab('materials'); document.getElementById('toast').classList.remove('open');`);
-    await assertIncludes('平台已编排模板', 'company-materials');
-    await assertIncludes('默认绑定编排模板（点击编排）', 'company-materials');
+    await checkMaterials('company materials show measurement rules with no template column or key');
     await snap('10-admin-materials.png');
+    await evalJs('openAddMaterialModal()');
+    await checkReceiving(`$('layer').open && !!$('amName') && !!$('amUnit') && !document.getElementById('amTpl') &&
+      !$('layer').innerText.includes('模板') && $('layer').scrollWidth <= $('layer').clientWidth`,
+      'Add Material opens without a template selector');
+    await click('#layer .mClose');
+
+    // Change the project binding through the selector and resolve the same receipt each time.
     await evalJs(`setAdminTab('templates'); document.getElementById('toast').classList.remove('open');`);
     await changeProject('.studioPageHead select', 'PRJ-001');
     await assertIncludes('默认告警策略：阻断审批', 'prj1-alarm-policy');
+    await checkModeBindings('PRJ-001', 'inspection');
+    await setInput(matrixPicker, 'mobile_count', 'change');
+    await checkMatrix(matrix, mobileRows, 'PRJ-001 mobile matrix after project switch');
     await snap('11-admin-templates.png');
+    await setInput(matrixPicker, 'mix', 'change');
+    await checkReceiving(`getReceiptTemplate(getReceiptById('REC-261217-1048')).key === 'mix'`, 'standard receipt starts on mix');
+    await setInput(standardPicker, 'mobile_count', 'change');
+    await checkReceiving(`document.querySelector('${standardPicker}').value === 'mix' &&
+      getReceiptTemplate(getReceiptById('REC-261217-1048')).key === 'mix' && $('toast').innerText.includes('匹配')`,
+      'a non-weighing template cannot replace a weighing binding');
+    await setInput(standardPicker, 'inspection', 'change');
+    await checkReceiving(`getReceiptTemplate(getReceiptById('REC-261217-1048')).key === 'inspection' &&
+      getTemplateForReceivingMode('weighbridge_std', 'PRJ-002').key === 'mix'`,
+      'rebinding to inspection updates the existing receipt in PRJ-001 only');
+    await changeProject('.studioPageHead select', 'PRJ-002');
+    await checkModeBindings('PRJ-002', 'c50_bridge');
+    await changeProject('.studioPageHead select', 'PRJ-001');
+    await checkReceiving(`document.querySelector('${standardPicker}').value === 'inspection'`, 'binding survives a project switch');
+    await setInput(standardPicker, 'mix', 'change');
+    await checkReceiving(`document.querySelector('${standardPicker}').value === 'mix' &&
+      getReceiptTemplate(getReceiptById('REC-261217-1048')).key === 'mix'`, 'restoring mix updates the same receipt');
 
+    // 4. PRJ-001 -> Full Workbench Page Designer -> Publish V4 -> Verify LIVE in Clerk Workbench!
     await evalJs(`openTemplateInStudio('inspection'); document.getElementById('toast').classList.remove('open');`);
     await snap('12-studio-flowable.png');
     await evalJs(`switchStudioTab('liteflow'); runLiteFlowSandbox(); document.getElementById('toast').classList.remove('open');`);
     await snap('13-studio-liteflow.png');
 
     // Drive actual editor controls. Draft changes must stay isolated until publication.
-    const checkAmis = async (expr, title) => {
-      if (await evalJs(expr)) console.log(`[AMIS] ${title} OK`);
-      else errors.push(`[AMIS] ${title} failed`);
-    };
     const matchesText = async (selector, words) => {
       const text = await evalJs(`document.querySelector('${selector}').innerText`);
       for (const word of words) if (!text.includes(word)) errors.push(`[AMIS] Missing ${word} in ${selector}`);
@@ -852,7 +995,9 @@ async function connectCDP(port) {
     await evalJs(`$('toast').classList.remove('open')`);
     await evalJs(`openTemplatePreview();`);
     await snap('16-studio-trial.png');
-    await evalJs(`closeLayer(); openPublishModal(); publishTemplateNow(); closeLayer();`);
+    await evalJs(`closeLayer(); openPublishModal()`);
+    await checkMatrix('#layer[open] [data-section="publish-gateway-preflight"]', mixRows, 'mix V4 publish preflight matches the catalog');
+    await evalJs(`publishTemplateNow(); closeLayer();`);
     const afterVer = await evalJs(`state.templates.mix.version`);
     console.log(`[STUDIO] Published PRJ-001 mix template: V${beforeVer} -> V${afterVer}`);
     if (afterVer !== beforeVer + 1) errors.push('Studio publish failed!');
@@ -932,13 +1077,48 @@ async function connectCDP(port) {
       return rec.step === 2 && rec.unloadChecked && rec.formValues.unloadNote === '外观与部位核验通过';
     })()`, 'standalone Clerk dock saved the note and advanced rec.step to 2');
 
+    // Dispatch C35 again, this time overriding the standard order for one truck.
+    await evalJs(`openDispatchModal('ORD-2612-018')`);
+    await checkClerk(`$('layer').open && $('layer').innerText.includes('商品混凝土 C35') &&
+      $('dpReceivingMode')?.value === 'weighbridge_std' && $('dpModeTplHint').innerText.includes('商品混凝土收货 V${afterVer}')`,
+      'C35 dispatch defaults to the published standard template');
+    await setInput('#dpReceivingMode', 'weighbridge_inspect', 'change');
+    await checkClerk(`$('dpModeTplHint').innerText.includes('混凝土加检收货') &&
+      $('layer').scrollWidth <= $('layer').clientWidth`, 'C35 dispatch previews the inspection template');
+    await setInput('#dpPlate', '浙A·5K812');
+    await click('#layer .mFoot .primary');
+    await checkClerk(`(() => {
+      const rec = getReceiptById(state.activeReceiptId);
+      const order = getOrder('ORD-2612-018');
+      return !$('layer').open && rec.plate === '浙A·5K812' && rec.orderId === order.id &&
+        rec.receivingMode === 'weighbridge_inspect' && getReceiptTemplate(rec).key === 'inspection' &&
+        order.receivingMode === 'weighbridge_std' && getOrderTemplate(order).key === 'mix' &&
+        getReceiptTemplate(getReceiptById('REC-261217-1048')).key === 'mix';
+    })()`, 'inspection applies only to the new C35 receipt');
+    await assertIncludes('混凝土加检收货', 'live-inspection-override');
+    await checkAmis(`(() => {
+      const { order, receipt, material } = buildAmisRuntimeContext().data;
+      return material.name === '商品混凝土 C35' && order.receivingMode === 'weighbridge_std' &&
+        order.receivingModeLabel === '地磅标准过磅' && receipt.receivingMode === 'weighbridge_inspect' &&
+        receipt.receivingModeLabel === '过磅加检收货';
+    })()`, 'live AMIS context distinguishes the order default from the receipt override');
+    await assertFullBleedWorkbench('C35 inspection override');
+
     // Plugin Center check
     await evalJs(`enterRole('admin'); setAdminTab('plugins'); document.getElementById('toast').classList.remove('open');`);
     await snap('17-admin-plugins.png');
 
-    // Materials table reflects V4
+    // The receiving mode selector shows the published version. Material records stay independent.
+    await evalJs(`setAdminTab('templates')`);
+    await checkReceiving(`document.querySelector('${standardPicker}').selectedOptions[0].textContent === '商品混凝土收货 V${afterVer}'`,
+      'standard mode shows the published mix version');
     await evalJs(`setAdminTab('materials')`);
-    await assertIncludes('V' + afterVer, 'materials-reflects-v4');
+    await checkMaterials('materials remain independent after publication');
+    await evalJs('openAddMaterialModal()');
+    await setInput('#amName', '商品混凝土 C30');
+    await click('#layer .mFoot .primary');
+    await checkReceiving(`!$('layer').open && document.querySelector('.ledgerTable tbody').innerText.includes('商品混凝土 C30') &&
+      state.materials.every(m => !('templateKey' in m))`, 'new material saves without a template key');
 
     await evalJs(`installPluginNow('vendor-slump-ai'); openTemplateInStudio('mix'); drillToPage('page_weigh_in')`);
     await tab('custom');
@@ -996,7 +1176,7 @@ async function connectCDP(port) {
     const updated = await readGateways();
     console.log(`[GATEWAYS] devices alias, auto-registration, modal preset=${preset}, mounted=${mounted?.gatewayId} / ${mounted?.projectId} / ${mounted?.station}`);
     if (mounted?.projectId !== 'PRJ-002' || mounted?.station !== '南门 3 号磅房' ||
-        updated.cards[newGwId]?.length !== 1 || updated.cards['GW-SOUTH-02']?.length !== 3 || updated.sidebar !== 5) {
+        updated.cards[newGwId]?.length !== 1 || updated.cards['GW-SOUTH-02']?.length !== 3 || updated.sidebar !== gatewayCount + 2) {
       errors.push('Device did not inherit the selected gateway project and station');
     }
 
@@ -1009,9 +1189,19 @@ async function connectCDP(port) {
     await click('.sheetHead button');
     await setInput('.clerkProjSwitcher select','PRJ-003','change');
     await checkClerk(`state.activeReceiptId === 'REC-261217-3004' && !state.clerkSheet`, 'Clerk project switch selects first active vehicle');
+    await checkReceiving(`getReceiptTemplate(getReceiptById(state.activeReceiptId)).key === 'pilot_sand'`,
+      'PRJ-003 direct weighing resolves to its sand template');
     await wbAction('exception');
     await click('#layer .mFoot .primary');
     await assertFullBleedWorkbench('pending approval');
+    await click('.wbPageDock .primary');
+    // The pilot LPR is mounted but still awaiting commissioning. Check the guard before bringing it online.
+    await checkGateway(`getGatewayCapabilities().LPR === 'OFFLINE' && !!document.querySelector('[data-gateway-status="fault"]')`,
+      'PRJ-003 待联调 LPR is offline');
+    await wbAction('submit');
+    await checkGateway(`getReceiptById(state.activeReceiptId).pendingKind === 'DEVICE_FAULT'`,
+      'PRJ-003 manual approval does not bypass hardware checks');
+    await evalJs("toggleDeviceFault('DEV-LPR3')");
     await click('.wbPageDock .primary');
     await wbAction('submit');
     await click('[data-amis-field="unloadChecked"]');
@@ -1245,6 +1435,8 @@ async function connectCDP(port) {
         pins.every(row=>row.dataset.varType === 'image' && row.querySelector('.aeVarThumb') && row.querySelector('.aeVarType').innerText === '图片') &&
         groups[3].querySelector('[data-var-expr="\${checkMemo}"]') &&
         groups[3].querySelector('[data-var-expr="\${data.siteMap}"][data-var-type=image]') &&
+        groups[4].querySelector('[data-var-expr="\${gateway.capabilities.LPR}"]') &&
+        groups[4].querySelector('[data-var-expr="\${gateway.evaluation.degradeMode}"]') &&
         document.querySelector('.aeVarGroups').scrollWidth <= document.querySelector('.aeVarGroups').clientWidth;
     })()`, 'five populated variable groups, pinned photo thumbnails and new page field');
     await snap('14e-studio-amis-var-picker.png');
@@ -1276,6 +1468,7 @@ async function connectCDP(port) {
       const json = JSON.parse(box.textContent);
       return $('aeVarList').hidden && !$('aeVarJson').hidden && box.scrollWidth <= box.clientWidth &&
         json.receipt.plate === '浙A·6K327' && json.order.id === 'ORD-2612-018' && json.chain.resultCode === 'PASS' &&
+        json.gateway.id === 'GW-EAST-01' && json.gateway.capabilities.cameraChannels === 2 && json.gateway.evaluation.degradeMode === 'FULL' &&
         json.project.id === 'PRJ-001' && json.data.shift === '早班' && json.receipt.deliveryNoteImg.length < 80 && json.data.siteMap.length < 80;
     })()`, 'context JSON reflects the project, active vehicle, bound chain and compact images');
     await snap('14f-studio-amis-context-preview.png');
@@ -1322,7 +1515,7 @@ async function connectCDP(port) {
     await checkAmis(`document.querySelector('.acImgEmpty')?.innerText.includes('\${receipt.nonExistentField}') &&
       document.querySelector('${previewSrc} .unresolved')?.innerText.includes('未在当前上下文找到') && !document.querySelector('.acImgReal')`,
       'unresolved source without fallback shows warning and empty state');
-    const brokenImage = 'http://127.0.0.1:1/nonexistent.png';
+    const brokenImage = `http://127.0.0.1:${httpPort}/proof/broken.png`;
     await setInput(prop('defaultImage'),'libra://camera/concrete/rear');
     await setInput(prop('src'),brokenImage);
     await waitFor(`document.querySelector('.acImgFallback')?.innerText === '已降级为兜底图'`,'failed URL to switch to camera');
@@ -1487,6 +1680,287 @@ async function connectCDP(port) {
     await wbAction('queue');
     await evalJs(`[...document.querySelectorAll('.slideSheet .queueRow')].find(row=>row.innerText.includes('浙A·8F257')).click()`);
     await checkCar('steel','浙A·8F257','ORD-2612-019');
+
+    // Start again on the unmodified mix template. Exercise the same live receipt at both stations.
+    const resetClerk = () => evalJs(`state = createInitialState(); loginWithAccount('lin.jianing'); $('toast').classList.remove('open')`);
+    const checkReceipt = (expr, label) => checkReceiving(`(() => {
+      const rec = getReceiptById(state.activeReceiptId);
+      const order = getOrder(rec.orderId);
+      const tpl = getReceiptTemplate(rec);
+      const steps = rec.stepExecutions;
+      return ${expr};
+    })()`, label);
+    const checkLayouts = async label => {
+      await assertFullBleedWorkbench(label);
+      await assertMobileWorkbench(label);
+    };
+    const checkHistory = async (expected, screenshot) => {
+      await wbAction('detail');
+      await checkReceipt(`(() => {
+        const list = document.querySelector('[data-section="step-executions"] .stepExecList');
+        const entries = ${JSON.stringify(expected)};
+        return list?.children.length === entries.length && steps.length === entries.length &&
+          entries.every(([id, mode], i) => {
+            const item = list.children[i], step = steps[i];
+            return item.dataset.gatewayId === id && step.gatewayId === id && step.capabilitySnapshot.gatewayId === id &&
+              item.dataset.degradeMode === mode && step.degradeMode === mode && item.innerText.includes(step.station) &&
+              item.innerText.includes(step.nodeLabel) && item.querySelector('time').textContent === step.at;
+          });
+      })()`, 'detail drawer matches ' + expected.map(([id, mode]) => id + '/' + mode).join(' → '));
+      if (screenshot) {
+        await evalJs(`$('toast').classList.remove('open')`);
+        await checkLayouts('fault audit drawer');
+        await snap(screenshot);
+      }
+      await click('.sheetHead button');
+    };
+    await resetClerk();
+    await checkReceipt(`rec.id === 'REC-261217-1048' && rec.step === 0 && !steps.length && tpl.key === 'mix' &&
+      state.activeGatewayId === 'GW-EAST-01' && document.querySelectorAll('.wbCamPair .camTile').length === 2 &&
+      [...document.querySelector('[data-clerk-gateway]').options].map(o => o.value).join() === 'GW-EAST-01,GW-EAST-02,MOBILE_NONE'`,
+      'mix starts in full dual-camera mode with only project-local gateway choices');
+    await evalJs(`switchClerkGateway('GW-SOUTH-02')`);
+    await checkGateway(`state.activeGatewayId === 'GW-EAST-01' && $('toast').innerText.includes('当前项目')`,
+      'Clerk rejects another project’s gateway');
+    await evalJs(`switchClerkGateway('GW-EAST-02'); $('toast').classList.remove('open')`);
+    await checkReceipt(`rec.id === 'REC-261217-1048' && rec.receivingMode === 'weighbridge_std' && tpl === state.templates.mix &&
+      state.activeGatewayId === 'GW-EAST-02' && document.querySelector('[data-clerk-gateway]').value === 'GW-EAST-02' &&
+      document.querySelector('[data-gateway-status="degraded"][data-degrade-mode="LEGAL_DEGRADE"]')?.innerText.includes('未配置 LPR') &&
+      document.querySelectorAll('.wbCamPair.single .camTile').length === 1 &&
+      document.querySelector('.camTag').innerText.includes('单路抓拍') && !document.querySelector('.camTile.rear,.camSeg') &&
+      document.querySelector('[data-amis-field="manualPlate"]')?.value === rec.plate`,
+      'same mix template uses one camera and manual plate entry at GW-EAST-02');
+    await checkAmis(`(() => {
+      const { gateway, chain } = buildAmisRuntimeContext().data;
+      return gateway.id === 'GW-EAST-02' && gateway.evaluation.degradeMode === 'LEGAL_DEGRADE' &&
+        gateway.capabilities.LPR === 'UNCONFIGURED' && chain.proofMode === '单路抓拍';
+    })()`, 'live context reflects single-channel degradation');
+    await checkLayouts('26-clerk-gateway-degrade');
+    await send('Emulation.setDeviceMetricsOverride', { ...viewport, height: 1080 });
+    try {
+      await snap('26-clerk-gateway-degrade.png');
+    } finally {
+      await send('Emulation.setDeviceMetricsOverride', viewport);
+    }
+    await setInput('[data-amis-field="manualPlate"]', '');
+    await wbAction('submit');
+    await checkReceipt(`rec.step === 0 && !steps.length && $('toast').innerText.includes('手工登记车牌')`,
+      'missing manual plate blocks the degraded step');
+    await setInput('[data-amis-field="manualPlate"]', '浙A·6K328');
+    await wbAction('capture');
+    await wbAction('submit');
+    await checkReceipt(`rec.id === 'REC-261217-1048' && tpl.key === 'mix' && rec.step === 1 && !rec.exceptionPending &&
+      rec.plate === '浙A·6K328' && rec.captures === 2 && steps.length === 1 && steps[0].stepIndex === 0 &&
+      steps[0].gatewayId === 'GW-EAST-02' && steps[0].degradeMode === 'LEGAL_DEGRADE' && steps[0].resultCode === 'PASS' &&
+      steps[0].capabilitySnapshot.LPR === 'UNCONFIGURED' && steps[0].capabilitySnapshot.cameraChannels === 1`,
+      'step 1 stores manual evidence and GW-EAST-02 LEGAL_DEGRADE snapshot');
+    await setInput('[data-clerk-gateway]', 'GW-EAST-01', 'change');
+    await click('[data-amis-field="unloadChecked"]');
+    await wbAction('submit');
+    await checkReceipt(`rec.step === 2 && tpl.key === 'mix' && steps[1]?.stepIndex === 1 &&
+      steps[1].capabilitySnapshot.LPR === 'ONLINE' && steps[1].capabilitySnapshot.cameraChannels === 2`,
+      'step 2 uses the restored full profile on the original mix receipt');
+    const eastHistory = [['GW-EAST-02', 'LEGAL_DEGRADE'], ['GW-EAST-01', 'FULL']];
+    await checkHistory(eastHistory);
+
+    // A mounted LPR going offline must suspend the step, even if the prior station allowed manual entry.
+    await evalJs(`toggleDeviceFault('DEV-LPR1')`);
+    await checkGateway(`getGatewayCapabilities().LPR === 'OFFLINE' &&
+      document.querySelector('[data-gateway-status="fault"][data-degrade-mode="FAULT_DEGRADED"][role=alert]')?.innerText.includes('LPR') &&
+      !document.querySelector('[data-amis-field="manualPlate"]')`, 'offline LPR raises the anti-cheat alert');
+    await checkLayouts('offline LPR');
+    await wbAction('submit');
+    await evalJs('submitCurrentWorkbenchStep()');
+    await checkReceipt(`rec.exceptionPending === true && rec.pendingKind === 'DEVICE_FAULT' && rec.pendingApprover === getActiveProject().approver &&
+      rec.step === 2 && rec.lockedQty === null && steps.length === 3 && steps[2].stepIndex === 2 &&
+      steps[2].gatewayId === 'GW-EAST-01' && steps[2].degradeMode === 'FAULT_DEGRADED' && steps[2].resultCode === 'DEVICE_FAULT' &&
+      steps[2].capabilitySnapshot.LPR === 'OFFLINE' && steps[1].capabilitySnapshot.LPR === 'ONLINE' &&
+      document.querySelector('.stageDraftSheet').innerText.includes('禁止静默降级')`,
+      'OFFLINE suspends step 3 once and preserves the earlier online snapshot');
+    await checkLayouts('fault approval');
+    const faultHistory = [...eastHistory, ['GW-EAST-01', 'FAULT_DEGRADED']];
+    await checkHistory(faultHistory, '26b-clerk-offline-fault.png');
+    await evalJs(`toggleDeviceFault('DEV-LPR1')`);
+    await checkReceipt(`getGatewayCapabilities().LPR === 'ONLINE' && rec.exceptionPending && rec.step === 2`,
+      'hardware recovery alone cannot approve the exception');
+    await click('.wbPageDock .primary');
+    await wbAction('submit');
+    await checkReceipt(`!rec.exceptionPending && !rec.pendingKind && rec.step === 3 && steps[2].capabilitySnapshot.LPR === 'OFFLINE' &&
+      steps[3]?.stepIndex === 2 && steps[3].capabilitySnapshot.LPR === 'ONLINE'`,
+      'approval retries the original step without rewriting the fault evidence');
+    await checkHistory([...faultHistory, ['GW-EAST-01', 'FULL']]);
+
+    // No gateway is a hard block for weighing but valid for both mobile receiving workflows.
+    await resetClerk();
+    await setInput('[data-clerk-gateway]', 'MOBILE_NONE', 'change');
+    await checkGateway(`state.activeGatewayId === 'MOBILE_NONE' &&
+      document.querySelector('[data-clerk-gateway]').selectedOptions[0]?.textContent === '无网关 · 移动现场模式' &&
+      document.querySelector('[data-gateway-status="blocked"][data-degrade-mode="BLOCKED"]')?.innerText.includes('SCALE') &&
+      !document.querySelector('[data-wb-action="submit"],.scaleInstrument')`, 'MOBILE_NONE blocks weighing at the UI');
+    await evalJs('submitCurrentWorkbenchStep()');
+    await checkReceipt(`rec.id === 'REC-261217-1048' && rec.step === 0 && !steps.length && rec.lockedQty === null &&
+      !rec.exceptionPending && order.receivedQty === 24 && $('toast').innerText.includes('SCALE')`,
+      'direct submission also rejects weighing without a scale');
+    await checkLayouts('blocked mobile weighing');
+    await wbAction('queue');
+    await evalJs(`[...document.querySelectorAll('.slideSheet .queueRow')].find(row => row.innerText.includes('ORD-2612-021')).click()`);
+    await checkReceipt(`rec.id === 'REC-261217-1051' && order.id === 'ORD-2612-021' && order.receivedQty === 0 &&
+      order.materialId === getOrder('ORD-2612-019').materialId && getMaterial(order.materialId).name === 'HRB400E 螺纹钢 Φ22' &&
+      getOrderTemplate(getOrder('ORD-2612-019')).key === 'steel' && rec.receivingMode === 'manual_count' &&
+      order.receivingMode === 'manual_count' && tpl.key === 'mobile_count' && getTemplateHardwareReqs(tpl).requiredCaps.length === 0 &&
+      state.activeGatewayId === 'MOBILE_NONE' && !!document.querySelector('[data-gateway-status="full"][data-degrade-mode="MOBILE"]') &&
+      !document.querySelector('.scaleInstrument,.wbCamPair,[data-clerk-action="convert-mode"]')`,
+      'same steel material supports manual_count → mobile_count with no gateway dependency');
+    const steelQuota = await evalJs(`getContract(getOrder('ORD-2612-021').contractId).usedQuota`);
+    await assertFullBleedWorkbench('mobile count entry');
+    await assertMobileWorkbench('mobile count entry', async () => {
+      await setInput('[data-amis-field="countedPieces"]', '1.5');
+      await wbAction('submit');
+      await checkReceipt(`!rec.step && !steps.length && $('toast').innerText.includes('正整数件数')`, 'reject fractional piece counts');
+      await setInput('[data-amis-field="countedPieces"]', '180');
+      await setInput('[data-amis-field="sitePhotoNote"]', '现场核对 180 件钢筋与随车单，已拍照留证');
+      await wbAction('capture');
+      await checkReceipt(`rec.captures === 2 && rec.logs[0].text.includes('手机拍照') &&
+        document.querySelector('.wbPageBody').innerText.includes('5.004 t')`, '180 × 27.8 kg yields 5.004 t with phone evidence');
+      await wbAction('submit');
+      await wbAction('submit');
+      await checkReceipt(`rec.step === 1 && steps.length === 1 && !rec.lockedQty && order.receivedQty === 0 &&
+        $('toast').innerText.includes('已复核现场件数') && $('toast').innerText.includes('签字')`,
+        'missing review and signature prevent premature locking');
+      await click('[data-amis-field="unloadChecked"]');
+      await wbAction('submit');
+      await checkReceipt(`rec.step === 1 && !rec.lockedQty && $('toast').innerText.includes('签字')`, 'signature still required after review');
+      await click('[data-sign-field="eSign"]');
+      await evalJs(`$('toast').classList.remove('open')`);
+      await assertFullBleedWorkbench('27-clerk-nonweigh-mobile');
+      await snap('27-clerk-nonweigh-mobile.png');
+      await wbAction('submit');
+      await evalJs('submitCurrentWorkbenchStep()');
+      await checkReceipt(`isReceiptDone(rec) && rec.id === 'REC-261217-1051' && rec.lockedQty === 5.004 &&
+        rec.unloadChecked && !!rec.formValues.eSign && !rec.gross && !rec.tare && order.id === 'ORD-2612-021' &&
+        order.receivedQty === rec.lockedQty && getContract(order.contractId).usedQuota === Number((${steelQuota} + 5.004).toFixed(3)) &&
+        steps.length === 2 && steps.every((s,i) => s.stepIndex === i && s.gatewayId === 'MOBILE_NONE' &&
+          s.degradeMode === 'MOBILE' && s.resultCode === 'PASS' && s.capabilitySnapshot.isMobile && s.capabilitySnapshot.SCALE === 'UNCONFIGURED') &&
+        document.querySelector('.stageDraftSheet')?.innerText.includes('5.004 t')`,
+        'REC-261217-1051 locks 5.004 t exactly once on ORD-2612-021 and its contract');
+      await assertFullBleedWorkbench('mobile count completed');
+    });
+    await assertFullBleedWorkbench('mobile count completed desktop');
+    await checkHistory([['MOBILE_NONE', 'MOBILE'], ['MOBILE_NONE', 'MOBILE']]);
+
+    await evalJs(`openDispatchModal('ORD-2612-021')`);
+    await checkReceiving(`[...$('dpReceivingMode').options].map(o => o.value).join() === 'manual_count,mobile_photo' &&
+      $('dpReceivingMode').value === 'manual_count' && !$('dpPumpGroup').checkVisibility()`,
+      'non-weighing order only offers its allowed mobile modes');
+    await setInput('#dpReceivingMode', 'mobile_photo', 'change');
+    await setInput('#dpDecl', '2.5');
+    await click('#dpSubmit');
+    await checkReceipt(`tpl.key === 'mobile_direct' && rec.receivingMode === 'mobile_photo' && order.receivingMode === 'manual_count' &&
+      state.activeGatewayId === 'MOBILE_NONE' && !rec.gross && !rec.tare && document.querySelector('[data-amis-field="directQty"]').value === '2.5'`,
+      'mobile_photo dispatch uses mobile_direct without changing the order default');
+    await assertFullBleedWorkbench('mobile direct entry');
+    await assertMobileWorkbench('mobile direct entry', async () => {
+      await setInput('[data-amis-field="directQty"]', '2.375');
+      await wbAction('capture');
+      await click('[data-amis-field="unloadChecked"]');
+      await click('[data-sign-field="eSign"]');
+      await wbAction('submit');
+      await checkReceipt(`isReceiptDone(rec) && rec.lockedQty === 2.375 && order.receivedQty === 7.379 &&
+        steps.length === 1 && steps[0].degradeMode === 'MOBILE' && steps[0].gatewayId === 'MOBILE_NONE'`,
+        'photo receipt locks the entered quantity in one signed mobile step');
+      await assertFullBleedWorkbench('mobile direct completed');
+    });
+
+    // A steel order permits standard weighing and manual counting. Their different template
+    // order keys make any transfer of held quota to the destination template observable.
+    await resetClerk();
+    await evalJs(`openDispatchModal('ORD-2612-019')`);
+    await setInput('#dpReceivingMode', 'weighbridge_std', 'change');
+    await setInput('#dpDecl', '5');
+    await setInput('#dpPlate', '浙A·8K329');
+    await click('#dpSubmit');
+    await wbAction('capture');
+    await wbAction('submit');
+    await checkReceipt(`rec.step === 1 && steps.length === 1 && steps[0].degradeMode === 'FULL' &&
+      rec.receivingMode === 'weighbridge_std' && tpl.key === 'mix' && order.id === 'ORD-2612-019' &&
+      tpl.orderKey !== state.templates.mobile_count.orderKey && rec.gross > rec.tare && rec.tare > 0`,
+      'conversion starts after an actual gross-weight submission');
+    const readReservation = () => evalJs(`(() => {
+      const r = getReceiptById(state.activeReceiptId);
+      const o = getOrder(r.orderId);
+      return { id: r.id, orderId: r.orderId, declared: r.declared, captures: r.captures,
+        originalStep: r.stepExecutions[0], receipts: getOrderReceipts(o.id).map(r => r.id),
+        orderMode: o.receivingMode, planned: o.plannedQty, received: o.receivedQty, remaining: getOrderRemaining(o),
+        contract: getContractRemaining(getContract(o.contractId)), mix: computeQuota('mix'), steel: computeQuota('steel') };
+    })()`);
+    const beforeConversion = await readReservation();
+    const original = await evalJs('getReceiptById(state.activeReceiptId)');
+    const checkReservation = async phase => {
+      const current = await readReservation();
+      if (!isDeepStrictEqual(current, beforeConversion)) {
+        errors.push(`[RECEIVING] ${phase} changed reservation: ${JSON.stringify(beforeConversion)} -> ${JSON.stringify(current)}`);
+      } else {
+        console.log(`[RECEIVING] ${phase} preserves ${current.id}, ${current.orderId}, contract and quota (mix held=${current.mix.held}, steel held=${current.steel.held}) OK`);
+      }
+    };
+    await setInput('[data-clerk-gateway]', 'MOBILE_NONE', 'change');
+    await click('[data-clerk-action="convert-mode"]');
+    await checkReceiving(`$('layer').open && $('layer').innerText.includes('${original.id}') &&
+      [...$('cvToMode').options].map(o => o.value).join() === 'manual_count,mobile_photo' &&
+      $('layer').scrollWidth <= $('layer').clientWidth`, 'conversion dialog limits targets to non-weighing modes');
+    await setInput('#cvToMode', 'manual_count', 'change');
+    await setInput('#cvReason', '   ');
+    await click('#layer .mFoot .primary');
+    await checkReceipt(`$('layer').open && !rec.exceptionPending && $('toast').innerText.includes('填写转换原因')`,
+      'blank conversion reason is rejected');
+    const reason = '回磅设备停运，申请按钢筋件数与理重复核收货';
+    await setInput('#cvReason', reason);
+    await click('#layer .mFoot .primary');
+    await evalJs('submitCurrentWorkbenchStep()');
+    await checkReceipt(`!$('layer').open && rec.exceptionPending && rec.pendingKind === 'WEIGH2MOBILE' &&
+      rec.pendingConversion.fromMode === 'weighbridge_std' && rec.pendingConversion.toMode === 'manual_count' &&
+      rec.pendingConversion.reason === '${reason}' && rec.pendingApprover === getActiveProject().approver &&
+      rec.receivingMode === 'weighbridge_std' && tpl.key === 'mix' && rec.step === 1 && steps.length === 1 &&
+      !rec.convertedFrom && document.querySelector('.stageDraftSheet').innerText.includes('${reason}')`,
+      'WEIGH2MOBILE pauses the original step until approval');
+    await checkReservation('pending conversion');
+    await checkLayouts('conversion pending');
+    await click('.wbPageDock .primary');
+    await checkReceipt(`rec.id === '${original.id}' && !rec.exceptionPending && !rec.pendingKind && !rec.pendingConversion &&
+      rec.receivingMode === 'manual_count' && tpl.key === 'mobile_count' && rec.step === 0 && rec.lockedQty === null &&
+      rec.quotaOrderKey === 'mix'`, 'approval restarts the same receipt on mobile_count');
+    await checkReservation('approved conversion');
+    // A duplicate approval must not append a second conversion or restart an already mobile receipt.
+    await evalJs(`approveException(); openConvertModeModal(state.activeReceiptId); $('toast').classList.remove('open')`);
+    await checkReceipt(`rec.convertedFrom?.mode === 'weighbridge_std' && rec.convertedFrom.tplName === state.templates.mix.name &&
+      rec.convertedFrom.tplVersion === state.templates.mix.version && rec.convertedFrom.reason === '${reason}' &&
+      steps.length === 2 && steps[1].nodeId === 'WEIGH2MOBILE' && steps[1].stepIndex === 1 &&
+      steps[1].degradeMode === 'CONVERTED' && steps[1].resultCode === 'CONVERTED' &&
+      steps[1].fromMode === rec.convertedFrom.mode && steps[1].toMode === rec.receivingMode && steps[1].reason === '${reason}' &&
+      steps[1].approver === getActiveProject().approver && steps[1].at === rec.convertedFrom.at &&
+      steps[1].gross === ${original.gross} && steps[1].tare === ${original.tare} &&
+      !$('layer').open && !rec.gross && !rec.tare && !rec.unloadChecked && !rec.formValues.eSign`,
+      'one CONVERTED record preserves weighing evidence and the approval trail');
+    await checkReceipt(`document.querySelector('[data-degrade-mode="MOBILE"]')?.innerText.includes(rec.id) &&
+      document.querySelector('.wbPageTitle h2').innerText === '现场点数核单' &&
+      !document.querySelector('[data-clerk-action="convert-mode"],.scaleInstrument')`,
+      'converted receipt starts at mobile step 1 with its origin visible');
+    await checkHistory([['GW-EAST-01', 'FULL'], ['MOBILE_NONE', 'CONVERTED']]);
+    await setInput('[data-amis-field="countedPieces"]', '180');
+    await setInput('[data-amis-field="unitWeightKg"]', '27.8');
+    await setInput('[data-amis-field="sitePhotoNote"]', '已核对钢筋吊牌与送货单，实点 180 件。');
+    await checkLayouts('28-clerk-weigh2mobile-converted');
+    await snap('28-clerk-weigh2mobile-converted.png');
+    await wbAction('submit');
+    await click('[data-amis-field="unloadChecked"]');
+    await click('[data-sign-field="eSign"]');
+    await wbAction('submit');
+    await checkReceipt(`isReceiptDone(rec) && rec.id === '${original.id}' && rec.lockedQty === 5.004 &&
+      order.receivedQty === Number((${beforeConversion.received} + 5.004).toFixed(3)) &&
+      computeQuota('mix').held === ${beforeConversion.mix.held - original.declared} &&
+      computeQuota('steel').held === ${beforeConversion.steel.held} && steps.length === 4 &&
+      steps.slice(2).every(s => s.gatewayId === 'MOBILE_NONE' && s.degradeMode === 'MOBILE')`,
+      'converted completion releases the original reservation and credits the same steel order once');
 
     if (errors.length) {
       console.error('ERRORS:', errors);

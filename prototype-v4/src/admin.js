@@ -102,17 +102,17 @@ function renderAdmin() {
         </div>
       </header>
 
-      <main class="adminContent ${isStudio ? 'studioFluid' : ''} ${isStudioRoute ? 'studioRoot' : ''} stageIn">${renderAdminModule(company)}</main>
+      <main class="adminContent ${isStudio ? 'studioFluid' : ''} ${isStudioRoute ? 'studioRoot' : ''} stageIn">${renderAdminModule()}</main>
     </div>
   </div>`;
 }
 
-function renderAdminModule(company) {
+function renderAdminModule() {
   switch (state.adminTab) {
     case 'projects': return renderAdminProjects();
     case 'contracts': return renderAdminContracts();
     case 'suppliers': return renderAdminSuppliers();
-    case 'materials': return renderAdminMaterials(company);
+    case 'materials': return renderAdminMaterials();
     case 'templates': return templatesCatalogPage();
     case 'studio': return studioPage();
     case 'plugins': return pluginCenterPage();
@@ -423,36 +423,37 @@ function renderAdminSuppliers() {
     </div>`;
 }
 
-// 3. Company-wide materials and default template bindings
-function renderAdminMaterials(company = getCompanySummary()) {
+// 3. Company-wide material master data
+function renderAdminMaterials() {
+  const { materials } = state;
   const q = state.adminSearch.trim().toLowerCase();
-  const rows = company.materials.filter(m => {
+  const rows = materials.filter(m => {
     if (!q) return true;
     return (m.code + m.name + m.category + m.spec).toLowerCase().includes(q);
   });
 
-  const activeMats = company.materials.filter(m => m.status === 'active').length;
-  const categories = new Set(company.materials.map(m => m.category)).size;
-  const tplCount = Object.keys(company.templates).length;
+  const activeMats = materials.filter(m => m.status === 'active').length;
+  const categories = new Set(materials.map(m => m.category)).size;
+  const calcModes = new Set(materials.map(m => m.calcMode)).size;
 
   return `
     <div class="pageHead">
       <div>
         <h1>物料管理</h1>
-        <p>集团统一维护物料编码、计价单位、默认容重与计量容差。各项目可在模板工作室配置收货流程与工作台页面。</p>
+        <p>集团统一维护物料编码、规格标准、主计价单位、换算基准与默认容差。业务模板按收货方式独立配置，不与物料绑定。</p>
       </div>
       <button type="button" class="btn primary" onclick="openAddMaterialModal()">${ico('Plus', 15)}新增物料</button>
     </div>
 
     <div class="ledgerMetrics">
-      <div class="ledgerMetric"><span>主数据物料总数</span><strong>${company.materials.length}<small>种</small></strong></div>
+      <div class="ledgerMetric"><span>主数据物料总数</span><strong>${materials.length}<small>种</small></strong></div>
       <div class="ledgerMetric"><span>启用中物料</span><strong>${activeMats}<small>种</small></strong></div>
       <div class="ledgerMetric"><span>涵盖物料品类</span><strong>${categories}<small>类</small></strong></div>
-      <div class="ledgerMetric"><span>平台已编排模板</span><strong>${tplCount}<small>套</small></strong></div>
+      <div class="ledgerMetric"><span>计量换算口径</span><strong>${calcModes}<small>种</small></strong></div>
     </div>
 
     <div class="toolbarRow">
-      <span class="barMeta">点击物料的默认模板，可进入模板工作室编排。</span>
+      <span class="barMeta">物料主数据按公司级共享，仅维护规格与计量基准，不绑定具体收货业务模板。</span>
       <label class="searchBox">
         ${ico('Search', 14)}
         <input value="${h(state.adminSearch)}" oninput="setAdminSearch(this.value)" placeholder="搜索物料编码、名称或规格">
@@ -468,15 +469,13 @@ function renderAdminMaterials(company = getCompanySummary()) {
             <th>计价单位</th>
             <th>计量换算规则</th>
             <th>默认容差</th>
-            <th>默认绑定编排模板（点击编排）</th>
             <th>状态</th>
             <th>操作</th>
           </tr>
         </thead>
         <tbody>
-          ${rows.map(m => {
-            const tpl = getStudioTemplate(m.templateKey);
-            return `<tr>
+          ${rows.map(m => `
+            <tr>
               <td class="nowrap">
                 <div class="mono" style="color:var(--cobalt);font-weight:600">${h(m.code)}</div>
                 <div class="cellPrimary">${h(m.name)}</div>
@@ -491,17 +490,11 @@ function renderAdminMaterials(company = getCompanySummary()) {
                 <div class="cellSub">系数 ${m.density} kg/${h(m.unit)}</div>
               </td>
               <td class="num nowrap" style="font-weight:600">±${m.tolerancePct}%</td>
-              <td class="nowrap">
-                <button type="button" class="tag cobalt" onclick="openTemplateInStudio('${tpl.key}')" title="在模板工作室中打开">
-                  ${ico('Workflow', 12)}${h(tpl.name)} V${tpl.version}
-                </button>
-              </td>
               <td class="nowrap"><span class="tag ${m.status === 'active' ? 'sage' : ''}">${m.status === 'active' ? '已启用' : '已停用'}</span></td>
               <td class="nowrap">
                 <button type="button" class="cellLink" onclick="toggleMaterialStatus('${m.id}')">${m.status === 'active' ? '停用' : '启用'}</button>
               </td>
-            </tr>`;
-          }).join('')}
+            </tr>`).join('')}
         </tbody>
       </table>
     </div>`;
@@ -594,12 +587,22 @@ function renderAdminSettlement() {
 }
 
 // 5. Project gateways and their mounted devices
+function renderGatewayCapability(caps, key, label = '') {
+  const status = caps[key];
+  const [text, tone] = {
+    ONLINE: [key === 'CAMERA' ? `${caps.cameraChannels}路在线` : '在线', 'sage'],
+    UNCONFIGURED: ['未配置', 'muted'],
+    OFFLINE: ['离线故障', 'rust']
+  }[status];
+  return `<span class="tag ${tone}" data-capability="${key}" data-cap-state="${status}">${label ? h(label) + ' ' : ''}${text}</span>`;
+}
+
 function renderGatewayDevices(gw, devices) {
   if (!devices.length) return '<p class="gwEmpty">尚未挂载设备，可使用上方「挂载设备」接入现场设备。</p>';
   return `<table class="ledgerTable gwDeviceTable" aria-label="${h(gw.name)}下挂设备">
     <thead>
       <tr>
-        <th>设备编号与名称</th><th>设备类型</th><th>接入协议与地址</th><th>状态</th><th>最新观测数据</th>
+        <th>设备编号与名称</th><th>设备类型</th><th>接入协议与地址</th><th>状态</th><th>最新观测数据</th><th>操作</th>
       </tr>
     </thead>
     <tbody>
@@ -607,8 +610,9 @@ function renderGatewayDevices(gw, devices) {
         <td><div class="mono">${h(d.id)}</div><div class="cellPrimary">${h(d.name)}</div></td>
         <td data-label="设备类型">${h(d.type)}</td>
         <td data-label="接入协议与地址"><span class="gwProtocol">${h(d.protocol)}</span> <span class="mono">${h(d.endpoint)}</span></td>
-        <td data-label="状态"><span class="tag ${d.status === '在线' ? 'sage' : d.status === '离线' ? 'rust' : 'brass'}">${h(d.status)}</span></td>
+        <td data-label="状态"><span class="tag ${d.status === '在线' ? 'sage' : d.status === '待联调' ? 'brass' : 'rust'}">${h(d.status)}</span></td>
         <td data-label="最新观测数据">${h(d.detail)}</td>
+        <td data-label="操作"><button type="button" class="cellLink" data-device-fault="${d.id}" onclick="toggleDeviceFault('${d.id}')">${d.status === '在线' ? '模拟故障' : '恢复在线'}</button></td>
       </tr>`).join('')}
     </tbody>
   </table>`;
@@ -616,6 +620,7 @@ function renderGatewayDevices(gw, devices) {
 
 function renderGatewayCard({ gw, devices }) {
   const project = getProject(gw.projectId);
+  const caps = getGatewayCapabilities(gw.id);
   const expanded = !state.collapsedGatewayIds[gw.id];
   const status = GATEWAY_STATUS_META[gw.status];
   return `<article class="gwCard" id="card-${gw.id}" data-gateway-id="${gw.id}">
@@ -643,6 +648,12 @@ function renderGatewayCard({ gw, devices }) {
         <div><dt>版本</dt><dd class="mono">${h(gw.version)}</dd></div>
         <div><dt>最近心跳</dt><dd>${h(gw.lastHeartbeat)}</dd></div>
       </dl>
+      <div class="gwCaps" role="group" aria-label="硬件能力画像" data-gateway-caps="${gw.id}">
+        ${renderGatewayCapability(caps, 'SCALE', '地磅 SCALE')}
+        ${renderGatewayCapability(caps, 'LPR', '车牌 LPR')}
+        ${renderGatewayCapability(caps, 'CAMERA', '监控 CAM')}
+        ${renderGatewayCapability(caps, 'BARRIER', '道闸 BARRIER')}
+      </div>
     </header>
     <div id="devices-${gw.id}" ${expanded ? '' : 'hidden'}>${expanded ? renderGatewayDevices(gw, devices) : ''}</div>
   </article>`;

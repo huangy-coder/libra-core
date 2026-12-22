@@ -43,13 +43,13 @@
   line-height: 18px; white-space: nowrap;
 }
 .studioRoot .sTag .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
-.studioRoot .blue { color: var(--cobalt); background: var(--cobaltTint); }
-.studioRoot .green { color: var(--sage); background: var(--sageTint); }
+.studioRoot .blue, .studioRoot .sTag.cobalt { color: var(--cobalt); background: var(--cobaltTint); }
+.studioRoot .green, .studioRoot .sTag.sage { color: var(--sage); background: var(--sageTint); }
 .studioRoot .orange { color: var(--brass); background: var(--brassTint); }
 .studioRoot .purple { color: #543D99; background: #EFEBF9; }
 .studioRoot .teal { color: #0F6A63; background: #E3F3F1; }
 .studioRoot .gray { color: var(--muted); background: #E8ECEF; }
-.studioRoot .red { color: var(--rust); background: var(--rustTint); }
+.studioRoot .red, .studioRoot .sTag.rust { color: var(--rust); background: var(--rustTint); }
 
 .studioRoot .glyph {
   width: 34px; height: 34px; border-radius: 4px; display: inline-grid; place-items: center; flex: none;
@@ -133,8 +133,21 @@
 }
 .studioRoot .search input { width: 100%; min-width: 0; outline: none; border: none; font-size: 12.5px; background: none; }
 
+/* Gateway profiles and mounted device controls */
+.gwCaps { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 12px; }
+.tag.muted[data-capability] { color: var(--muted); background: var(--canvas); }
+.gwDeviceTable [data-device-fault] { white-space: nowrap; justify-self: start; }
+@container (min-width: 721px) {
+  .gwDeviceTable th:first-child { width: 20%; }
+  .gwDeviceTable th:nth-child(2) { width: 11%; }
+  .gwDeviceTable th:nth-child(3) { width: 24%; }
+  .gwDeviceTable th:nth-child(4), .gwDeviceTable th:last-child { width: 106px; }
+  .gwDeviceTable :is(th, td):last-child { text-align: right; }
+}
+
 /* Studio Tables (Template Catalog & Legacy 53 Map) */
-.studioRoot .tableCard { overflow: hidden; }
+.studioRoot .tableCard { overflow: hidden; container-type: inline-size; }
+.studioRoot .tableCard .cardTitle > .row { flex-wrap: wrap; }
 .studioRoot .scroll { overflow: auto; }
 .studioRoot table.sTable { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
 .studioRoot table.sTable th {
@@ -147,7 +160,17 @@
 .studioRoot table.sTable th:last-child, .studioRoot table.sTable td:last-child { text-align: right; white-space: nowrap; }
 .studioRoot table.sTable tr:last-child td { border-bottom: none; }
 .studioRoot table.sTable tbody tr:hover td { background: #F5F7FA; }
-.studioRoot .nameCell { white-space: normal; text-align: left; gap: 10px; }
+.studioRoot [data-section="receiving-mode-bindings"] th:first-child { width: 30%; }
+.studioRoot [data-section="receiving-mode-bindings"] th:nth-child(3) { width: 27%; }
+.studioRoot .tableCard[data-section] .sTable td { padding-block: 9px; }
+.studioRoot .modeName { gap: 6px; }
+.studioRoot select:is([data-receiving-mode], [data-matrix-template]) {
+  width: 100%; min-width: 0; max-width: 400px; height: 32px; padding: 0 9px;
+  background: var(--white); border: 1px solid var(--rule); border-radius: 4px;
+  font: inherit; color: var(--ink); cursor: pointer;
+}
+.studioRoot select:is([data-receiving-mode], [data-matrix-template]):hover { border-color: var(--cobalt); }
+.studioRoot .nameCell { white-space: normal; text-align: left; gap: 10px; overflow-wrap: anywhere; }
 .studioRoot .nameCell:hover b { color: var(--cobalt); }
 .studioRoot .startBlank {
   width: calc(100% - 36px); margin: 0 18px 18px;
@@ -159,6 +182,43 @@
 .studioRoot .startBlank b { font-size: 15px; color: var(--cobalt); }
 .studioRoot .startBlank span:last-child { font-size: 13px; color: var(--muted); }
 .studioRoot .empty { display: grid; place-items: center; gap: 10px; padding: 36px 16px; color: var(--muted); text-align: center; }
+
+/* Project gateway compatibility and the compact publish check */
+.studioRoot .gwMatrixPicker { max-width: 100%; font-size: 13px; white-space: nowrap; color: var(--inkSub); }
+.studioRoot .gwMatrixPicker select { width: 280px; }
+.studioRoot .gwMatrix .sTable th:first-child { width: 22%; }
+.studioRoot .gwMatrix .sTable td:first-child { overflow-wrap: anywhere; }
+.studioRoot .gwMatrix .sTable :is(th, td):last-child { width: 40%; text-align: left; white-space: normal; }
+.gwFit, .gwPreflightRow {
+  display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center;
+  justify-items: start; gap: 8px; overflow-wrap: anywhere;
+}
+.gwFitReason { font-size: 12px; color: var(--inkSub); }
+.gwPreflight { margin: 12px 0 16px; border: 1px solid var(--rule); border-radius: 4px; background: var(--white); }
+.gwPreflight h4 { padding: 8px 12px; font-size: 13px; background: var(--paper); }
+.gwPreflightRow {
+  grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1.6fr); padding: 8px 12px;
+  border-top: 1px solid var(--ruleSoft); font-size: 12px;
+}
+.gwPreflightRow strong { font-weight: 500; }
+@container (max-width: 880px) {
+  .studioRoot .tableCard :is(table, tbody, tr) { display: block; }
+  .studioRoot .tableCard thead { display: none; }
+  .studioRoot .tableCard tr { border-top: 1px solid var(--rule); padding: 10px 16px; }
+  .studioRoot .tableCard table.sTable td[data-title] {
+    display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; justify-items: start;
+    width: 100%; padding: 4px 0; border: 0; text-align: left; white-space: normal; gap: 8px;
+  }
+  .studioRoot .tableCard td::before { content: attr(data-title); font-size: 12px; color: var(--muted); }
+  .studioRoot .tableCard .endRow { flex-wrap: wrap; justify-content: start; }
+}
+@container (max-width: 520px) {
+  .gwFit { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media (max-width: 530px) {
+  .gwPreflightRow { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+  .gwPreflightRow .gwFitReason { grid-column: 1 / -1; }
+}
 
 /* ==========================================================================
    FULL-VIEWPORT 3-ENGINE STUDIO (Flowable + LiteFlow + AMIS)

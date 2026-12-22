@@ -208,7 +208,14 @@ svg.ico { flex: none; vertical-align: middle; }
   min-height: 100vh; height: 100vh; display: flex; flex-direction: column;
   background: var(--white);
 }
-.clerkProjSwitcher:focus-within { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+.slimBar .barRight, .slimBar .projSwitcher, .slimBar .projSwitcher select { min-width: 0; }
+.slimBar .projSwitcher select { text-overflow: ellipsis; }
+.slimBar .projSwitcher:focus-within { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+.slimBar .barMeta { white-space: nowrap; }
+.slimBar .gwSelect:has(option[value="MOBILE_NONE"]:checked) {
+  background: var(--sageTint); border-color: var(--sageLine); color: var(--sage);
+}
+.slimBar .gwSelect select { color: inherit; }
 
 /* Shared ledger controls */
 .pageHead {
@@ -292,6 +299,28 @@ svg.ico { flex: none; vertical-align: middle; }
 .wbOrderSpecItem { display: flex; flex-direction: column; gap: 1px; }
 .wbOrderSpecItem span { font-size: 11.5px; color: var(--muted); }
 .wbOrderSpecItem strong { font-size: 13.5px; color: var(--ink); font-weight: 600; }
+
+/* Gateway capability feedback stays inside the full-width working column. */
+.wbGatewayBar, .wbGuardReason {
+  display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere;
+}
+.wbGatewayBar { padding: 9px 28px; font-size: 13px; line-height: 1.55; }
+.wbGatewayBar.degraded { background: var(--cobaltTint); color: var(--cobalt); }
+.wbGatewayBar.fault { background: var(--rustTint); color: var(--rust); font-weight: 500; }
+.wbGatewayBar.blocked {
+  flex-wrap: wrap; padding-block: 16px; background: var(--brassTint); color: var(--inkSub);
+  border-bottom: 1px solid var(--brassLine);
+}
+.wbGuardReason { flex: 1 1 530px; }
+.wbGuardReason .ico { color: var(--brass); }
+.wbGatewayBar.full { flex-wrap: wrap; padding-block: 12px 0; }
+.wbGatewayBar .tag { max-width: 100%; white-space: normal; padding-block: 4px; }
+.wbGatewayBar.mobile .tag.sage { border: 1px solid var(--sageLine); }
+.wbLivePage .wbActionRow [data-clerk-action="convert-mode"] {
+  font-size: 12.5px; padding-inline: 11px; color: var(--cobalt); border-color: var(--cobaltLine);
+}
+/* Keep focused fields and signature controls above the sticky action dock. */
+.wbLivePage .wbPageMain:has(> .wbPageDock) { scroll-padding-block-end: 76px; }
 
 /* Step sequence track */
 .wbSteps {
@@ -457,6 +486,17 @@ svg.ico { flex: none; vertical-align: middle; }
   background: var(--paper); margin-bottom: 8px; text-align: left;
 }
 .queueRow.on { border-color: var(--cobalt); background: var(--cobaltTint); }
+.stepExecutions { margin-block: 18px 22px; }
+.stepExecList { margin-top: 10px; list-style: none; border-top: 1px solid var(--ruleSoft); }
+.stepExecList li {
+  display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 4px 12px;
+  padding-block: 11px; border-bottom: 1px solid var(--ruleSoft); font-size: 13px;
+}
+.stepExecList li > div {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;
+  color: var(--inkSub); font-size: 12.5px;
+}
+.stepExecList time, .stepExecList .mono { color: var(--muted); font: 12px var(--fontMono); }
 .logList { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .logRow { display: flex; gap: 14px; font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--ruleSoft); }
 .logRow time { font-family: var(--fontMono); font-size: 12px; color: var(--muted); flex: none; }
@@ -675,10 +715,12 @@ svg.ico { flex: none; vertical-align: middle; }
 
 @media (max-width: 760px) {
   .slimBar { padding-inline: 14px; gap: 12px; }
-  .slimBar .barRight { gap: 10px; min-width: 0; }
-  .slimBar .clerkProjSwitcher, .slimBar .clerkProjSwitcher select { min-width: 0; }
-  .slimBar .clerkProjSwitcher select { text-overflow: ellipsis; }
-  .slimBar .barMeta { white-space: nowrap; }
+  .slimBar .barRight { gap: 10px; }
+  .wbLivePage > .wbPageLayout.stackH5:has(.wbPageDock) { scroll-padding-block-end: 112px; }
+  .wbGatewayBar { padding-inline: 16px; font-size: 12.5px; }
+  .wbGatewayBar.blocked { padding-block: 12px; }
+  .wbGatewayBar.blocked .btn { flex: 1 1 auto; }
+  .wbLivePage .wbActionRow [data-clerk-action="convert-mode"] { font-size: 12px; padding-inline: 9px; }
   .stageDraftSheet .reconcileGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .stageDraftSheet .reconcileCell { padding: 10px; }
 }
@@ -687,14 +729,16 @@ svg.ico { flex: none; vertical-align: middle; }
   .slimBar .brandLockup { gap: 5px; }
   .slimBar .brandName { font-size: 18px; }
   .slimBar .barRight {
-    display: grid; grid-template-columns: minmax(0,1fr) 1px auto auto; grid-template-rows: 24px 20px; gap: 2px 7px;
+    flex: 1; display: grid; grid-template-columns: minmax(0,1fr) 1px auto; grid-template-rows: 24px 24px; gap: 2px 7px;
   }
-  .slimBar .clerkProjSwitcher { grid-area: 1 / 1; height: 24px; padding: 0 5px; gap: 4px; }
-  .slimBar .clerkProjSwitcher select { width: 100%; font-size: 12px; padding: 0; }
-  .slimBar .tag { grid-area: 2 / 1; height: 20px; font-size: 11px; padding: 0 5px; gap: 4px; }
+  .slimBar .projSwitcher { grid-column: 1; height: 24px; padding: 0 5px; gap: 4px; }
+  .slimBar .projSwitcher select { width: 100%; font-size: 12px; padding: 0; max-width: none; }
+  .slimBar .gwSelect { grid-row: 2; }
   .slimBar .barDivider { grid-area: 1 / 2 / 3 / 3; height: 24px; }
-  .slimBar .barMeta { grid-area: 1 / 3 / 3 / 4; font-size: 12px; }
-  .slimBar .btn { grid-row: 1 / 3; grid-column: 4; padding-inline: 4px; gap: 4px; font-size: 12px; }
+  .slimBar .barMeta { grid-area: 1 / 3; text-align: center; font-size: 12px; }
+  .slimBar .btn { grid-area: 1 / 3 / 3 / 4; padding-inline: 4px; gap: 4px; font-size: 12px; }
+  .slimBar .barMeta + .btn { grid-row: 2; height: 24px; }
+  .stepExecList li { column-gap: 8px; }
   .sheetHead, .sheetContent, .sheetFoot, .orderToolbar { padding-inline: 14px; }
   .sheetHead h3 { font-size: 14px; }
   .sheetContent .metaStrip { grid-template-columns: repeat(2,minmax(0,1fr)); }

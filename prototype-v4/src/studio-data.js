@@ -149,6 +149,19 @@ const INITIAL_PLUGINS = [
     ],
     components: [
       {
+        id: 'cmp_lpr_cap_router', name: '车牌识别三态路由', kind: 'switch', icon: 'GitBranch',
+        description: '按当前网关 LPR 能力切换自动识别、手工核验与故障审批',
+        paramsSchema: [{ key: 'strictPlate', label: '车牌不符触发告警', type: 'boolean', defaultValue: true }]
+      },
+      {
+        id: 'cmp_manual_plate_photo', name: '手工车牌与车头照核验', kind: 'common', icon: 'Camera',
+        description: '未配置车牌识别时，核验手工登记的车牌与车头影像', paramsSchema: []
+      },
+      {
+        id: 'cmp_lpr_fault_escalate', name: '车牌识别故障上报', kind: 'common', icon: 'TriangleAlert',
+        description: '识别设备离线时返回 DEVICE_FAULT，保留故障快照并转人工审批', paramsSchema: []
+      },
+      {
         id: 'cmp_lpr_match',
         name: '车牌识别一致性核验',
         kind: 'common',
@@ -242,6 +255,14 @@ const INITIAL_PLUGINS = [
         description: '展示实时重量、稳态锁定指示与 30 秒波动曲线',
         previewBadge: '称重插件 V2.4',
         defaultProps: { showCurve: true, stage: 'gross' }
+      },
+      {
+        id: 'plugin:plate-capture',
+        name: '智能车牌采集组件',
+        icon: 'ScanLine',
+        description: '按网关 LPR 三态能力自动切换识别/手工降级/故障审批态',
+        previewBadge: '三态自适应 V2.4',
+        defaultProps: { requirePhotoOnDegrade: true }
       },
       {
         id: 'plugin:dual-camera',
@@ -444,6 +465,10 @@ const INITIAL_PLUGINS = [
       }
     ],
     components: [
+      {
+        id: 'cmp_mobile_qty', name: '现场验收数量核算', kind: 'common', icon: 'Calculator',
+        description: '按实收数量或件数与理论单件重折算，扣减后按物料计价单位锁量', paramsSchema: []
+      },
       {
         id: 'cmp_form_validate',
         name: '表单必填服务端校验',
@@ -878,7 +903,7 @@ function createInitialTemplates(site) {
     chain_weigh_in: {
       id: 'chain_weigh_in', name: '进场毛重采集与告警链',
       items: [
-        { uid: 'ci_1', type: 'node', compId: 'cmp_lpr_match', enabled: true, params: { strictPlate: true } },
+        { uid: 'ci_1', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
         {
           uid: 'ci_2', type: 'when', label: '稳态读数与抓拍并行',
           children: [
@@ -903,6 +928,7 @@ function createInitialTemplates(site) {
     chain_weigh_out: {
       id: 'chain_weigh_out', name: '出场皮重采集链',
       items: [
+        { uid: 'ci_o0', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
         {
           uid: 'ci_o1', type: 'when', label: '皮重与出场留证并行',
           children: [
@@ -952,6 +978,7 @@ function createInitialTemplates(site) {
 
   const mixTpl = {
     key: 'mix',
+    requiredCaps: ['SCALE'], optionalCaps: ['LPR', 'DUAL_CAMERA', 'BARRIER'],
     name: '商品混凝土收货',
     orderKey: 'mix',
     isExample: true,
@@ -979,6 +1006,7 @@ function createInitialTemplates(site) {
   // Inspection example (fuses V1's famous Slump >= 180 conditional gate + 480kg residual deduction onto V2's 2D BPMN + LiteFlow!)
   const inspTpl = {
     key: 'inspection',
+    requiredCaps: ['SCALE'], optionalCaps: ['LPR', 'DUAL_CAMERA', 'BARRIER'],
     name: '混凝土加检收货',
     orderKey: 'mix',
     isExample: true,
@@ -1081,6 +1109,7 @@ function createInitialTemplates(site) {
 
   const steelTpl = {
     key: 'steel',
+    requiredCaps: ['SCALE'], optionalCaps: ['LPR', 'DUAL_CAMERA', 'BARRIER'],
     name: '螺纹钢筋收货',
     orderKey: 'steel',
     isExample: true,
@@ -1131,7 +1160,7 @@ function createInitialTemplates(site) {
       chain_weigh_in: {
         id: 'chain_weigh_in', name: '钢筋进场称重链',
         items: [
-          { uid: 'si_1', type: 'node', compId: 'cmp_lpr_match', enabled: true, params: { strictPlate: true } },
+          { uid: 'si_1', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
           {
             uid: 'si_2', type: 'when', label: '称重抓拍并行',
             children: [
@@ -1154,6 +1183,7 @@ function createInitialTemplates(site) {
       chain_weigh_out: {
         id: 'chain_weigh_out', name: '空车皮重采集链',
         items: [
+          { uid: 'si_o0', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
           { uid: 'si_o1', type: 'node', compId: 'cmp_stable_weight', enabled: true, params: { stableSeconds: 3, maxDriftKg: 10 } },
           { uid: 'si_o2', type: 'node', compId: 'cmp_dual_capture', enabled: true, params: { proofMode: '双向抓拍' } }
         ]
@@ -1230,6 +1260,7 @@ function createInitialTemplates(site) {
 
   const returnTpl = {
     key: 'return',
+    requiredCaps: ['SCALE'], optionalCaps: ['LPR', 'DUAL_CAMERA', 'BARRIER'],
     name: '周材退租离场',
     orderKey: 'return',
     isExample: true,
@@ -1277,6 +1308,7 @@ function createInitialTemplates(site) {
       chain_return_weigh: {
         id: 'chain_return_weigh', name: '退租离场称重链',
         items: [
+          { uid: 'ri_w0', type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
           {
             uid: 'ri_w1', type: 'when', label: '离场称重抓拍并行',
             children: [
@@ -1321,6 +1353,99 @@ function createInitialTemplates(site) {
     ]
   };
 
-  const out = { mix: mixTpl, inspection: inspTpl, steel: steelTpl, return: returnTpl };
-  return out;
+  const mobileWorkbench = primaryLabel => ({
+    showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+    showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+    layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true, primaryLabel
+  });
+  const mobileChain = (id, name, requireUnloadCheck) => ({
+    id, name, items: [
+      { uid: id + '_check', type: 'node', compId: 'cmp_form_validate', enabled: true, params: { requireUnloadCheck } },
+      { uid: id + '_qty', type: 'node', compId: 'cmp_mobile_qty', enabled: true, params: {} }
+    ]
+  });
+  const mobileSign = uid => ({
+    uid, source: 'plugin', type: 'plugin:e-sign', pluginId: 'libra-plugin-site-matters', name: 'eSign',
+    label: '电子手写签字板', required: true, width: 'full', props: { signerRole: '交货人 / 现场验收人' }
+  });
+  const mobileCount = {
+    key: 'mobile_count', name: '移动人工点数验收', orderKey: 'steel',
+    requiredCaps: [], optionalCaps: ['CAMERA'],
+    isExample: true, version: 1, publishedAt: '2026-12-15 10:00',
+    summary: '非称重模板：无地磅硬依赖，支持手机/无网关点验件数、理重折算与双签确认',
+    pluginPins: { 'libra-plugin-site-matters': '1.1.0' },
+    flow: {
+      nodes: [
+        { id: 'n_start', type: 'start', label: '现场到货登记', x: 24, y: 58 },
+        { id: 'n_count', type: 'task', label: '现场点数核单', x: 204, y: 40, capabilityId: 'cap_custom_form',
+          chainId: 'chain_mc_count', pageId: 'page_mc_count', actionLabel: '确认点数并拍照' },
+        { id: 'n_confirm', type: 'task', label: '确认数量签认', x: 446, y: 40, capabilityId: 'cap_custom_form',
+          chainId: 'chain_mc_confirm', pageId: 'page_mc_confirm', actionLabel: '锁定点数确定量' },
+        { id: 'n_end', type: 'end', label: '锁定确定量', x: 688, y: 58, endAction: 'lock_qty' }
+      ],
+      edges: [
+        { id: 'mc1', from: 'n_start', to: 'n_count', conditionCode: '', label: '预留额度' },
+        { id: 'mc2', from: 'n_count', to: 'n_confirm', conditionCode: 'PASS', label: '点数完成' },
+        { id: 'mc3', from: 'n_confirm', to: 'n_end', conditionCode: 'PASS', label: '双签确认' }
+      ]
+    },
+    chains: {
+      chain_mc_count: mobileChain('chain_mc_count', '现场点数与理重折算', false),
+      chain_mc_confirm: mobileChain('chain_mc_confirm', '复核理重与签认锁量', true)
+    },
+    pages: {
+      page_mc_count: {
+        id: 'page_mc_count', name: '现场点数核单', pageKind: 'amis-form', workbench: mobileWorkbench('确认点数并拍照'),
+        blocks: [
+          { uid: 'mc_pieces', source: 'amis', type: 'input-number', name: 'countedPieces', label: '实点件数', unit: '件', min: 1, step: 1, required: true, width: 'half' },
+          { uid: 'mc_weight', source: 'amis', type: 'input-number', name: 'unitWeightKg', label: '理论单件重', unit: 'kg', required: true, width: 'half' },
+          { uid: 'mc_calc', source: 'amis', type: 'alert', label: '理重折算', level: 'info', text: '${chain.formulaText}', width: 'full' },
+          { uid: 'mc_note', source: 'amis', type: 'textarea', name: 'sitePhotoNote', label: '现场拍照核验说明', placeholder: '记录包装、件数、批号与现场照片核对结果', width: 'full' }
+        ]
+      },
+      page_mc_confirm: {
+        id: 'page_mc_confirm', name: '确认数量签认', pageKind: 'hybrid', workbench: mobileWorkbench('锁定点数确定量'),
+        blocks: [
+          { uid: 'mc_result', source: 'amis', type: 'alert', label: '确认数量', level: 'info', text: '${material.name} · ${chain.formulaText}', width: 'full' },
+          { uid: 'mc_check', source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已复核现场件数、理论单件重和折算数量', required: true, defaultValue: false, width: 'full' },
+          mobileSign('mc_sign')
+        ]
+      }
+    },
+    history: [{ version: 1, publishedAt: '2026-12-15 10:00', note: '首版发布：现场点数、理重折算与双签锁量' }]
+  };
+  const mobileDirect = {
+    key: 'mobile_direct', name: '移动拍照直收签认', orderKey: 'mix',
+    requiredCaps: [], optionalCaps: ['CAMERA'],
+    isExample: true, version: 1, publishedAt: '2026-12-15 10:00',
+    summary: '非称重模板：零星辅材与无磅工地现场拍照核单直收，无需地磅网关',
+    pluginPins: { 'libra-plugin-site-matters': '1.1.0' },
+    flow: {
+      nodes: [
+        { id: 'n_start', type: 'start', label: '现场到货登记', x: 24, y: 58 },
+        { id: 'n_direct', type: 'task', label: '现场拍照直收', x: 204, y: 40, capabilityId: 'cap_custom_form',
+          chainId: 'chain_md_direct', pageId: 'page_md_direct', actionLabel: '确认直收并锁量' },
+        { id: 'n_end', type: 'end', label: '锁定确定量', x: 446, y: 58, endAction: 'lock_qty' }
+      ],
+      edges: [
+        { id: 'md1', from: 'n_start', to: 'n_direct', conditionCode: '', label: '预留额度' },
+        { id: 'md2', from: 'n_direct', to: 'n_end', conditionCode: 'PASS', label: '签认完成' }
+      ]
+    },
+    chains: { chain_md_direct: mobileChain('chain_md_direct', '现场直收核单与锁量', true) },
+    pages: {
+      page_md_direct: {
+        id: 'page_md_direct', name: '现场拍照直收', pageKind: 'hybrid', workbench: mobileWorkbench('确认直收并锁量'),
+        blocks: [
+          { uid: 'md_hint', source: 'amis', type: 'alert', label: '直收提示', level: 'info', text: '请拍摄现场实物与随车单，按 ${material.unit} 填写实收数量并双签确认。', width: 'full' },
+          { uid: 'md_qty', source: 'amis', type: 'input-number', name: 'directQty', label: '实收数量', binding: '${receipt.declared}', required: true, width: 'full' },
+          { uid: 'md_note', source: 'amis', type: 'textarea', name: 'photoEvidence', label: '现场影像与随车单备注', placeholder: '记录随车单编号及现场照片核对结果', width: 'full' },
+          { uid: 'md_check', source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已核对现场实物、影像与实收数量', required: true, defaultValue: false, width: 'full' },
+          mobileSign('md_sign')
+        ]
+      }
+    },
+    history: [{ version: 1, publishedAt: '2026-12-15 10:00', note: '首版发布：移动拍照核单与直收签认' }]
+  };
+  return { mix: mixTpl, inspection: inspTpl, steel: steelTpl, return: returnTpl, mobile_count: mobileCount, mobile_direct: mobileDirect };
 }

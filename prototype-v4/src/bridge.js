@@ -133,12 +133,11 @@ function computeQuota(orderKey) {
   const o = ORDERS[orderKey] || ORDERS.mix;
   let used = o.base || 0;
   let held = 0;
-  for (const r of (state.receipts || [])) {
-    const ord = getOrder(r.orderId);
-    const mat = ord ? getMaterial(ord.materialId) : null;
-    if (!mat || mat.templateKey !== orderKey) continue;
-    if (r.step === 4 && r.lockedQty != null) used += r.lockedQty;
-    else if (r.step < 4) held += (r.declared || 0);
+  for (const r of getProjectReceipts()) {
+    // Converting a receipt cannot move its reservation to the new template's example order.
+    if ((r.quotaOrderKey ?? getReceiptTemplate(r)?.orderKey) !== orderKey) continue;
+    if (r.lockedQty != null) used += r.lockedQty;
+    else if (!isReceiptDone(r)) held += (r.declared || 0);
   }
   return { used, held, left: o.planned - used - held, total: o.planned };
 }
@@ -183,14 +182,15 @@ function updateAmisField(fieldName, val, previewOnly) {
 }
 
 function signWidgetField(fieldName, previewOnly) {
-  const sig = `${state.userName} / 司机王师傅 已签`;
+  const rec = !previewOnly && getReceiptById(state.activeReceiptId);
+  const mobile = rec && getReceivingMode(rec.receivingMode).kind === 'non_weighing';
+  const sig = `${state.userName} / ${mobile ? '现场交货人' : '司机王师傅'} 已签`;
   if (previewOnly) {
     state.amisPreviewValues[fieldName] = sig;
     render();
     toast('预览画布已模拟手写签字存证');
     return;
   }
-  const rec = typeof getReceiptById === 'function' ? getReceiptById(state.activeReceiptId) : null;
   if (!rec) return;
   rec.formValues = rec.formValues || {};
   rec.formValues[fieldName] = sig;
@@ -200,13 +200,18 @@ function signWidgetField(fieldName, previewOnly) {
 }
 
 function zoomCamera(camKey, isRear, at) {
-  openModal(isRear ? '车尾与车厢俯拍监控 CAM-02' : '车头全景监控 CAM-01',
+  const caps = getGatewayCapabilities();
+  if (!caps.cameraChannels) return toast('当前无在线监控，请使用手机拍照留证');
+  const single = caps.cameraChannels === 1;
+  if (single) isRear = false;
+  const label = single ? '单路监控' : isRear ? 'CAM-02' : 'CAM-01';
+  openModal(single ? `${caps.station} · 单路监控` : isRear ? '车尾与车厢俯拍监控 CAM-02' : '车头全景监控 CAM-01',
     `<div class="camTile zoomCam ${camKey} ${isRear ? 'rear' : ''}">
       <span class="photo"></span>
-      <span class="camTag"><i class="liveDot"></i>${isRear ? 'CAM-02 实时高清' : 'CAM-01 实时高清'}</span>
-      <span class="camStamp">${TODAY} ${at || clockNow()}</span>
+      <span class="camTag"><i class="liveDot"></i>${label} 实时高清</span>
+      <span class="camStamp">${TODAY} ${h(at || clockNow())}</span>
     </div>`,
-    `<button type="button" class="btn" onclick="zoomCamera('${camKey}', ${!isRear})">${ico('ArrowLeftRight', 14)}切换视角</button>
+    `${single ? '' : `<button type="button" class="btn" onclick="zoomCamera('${camKey}', ${!isRear})">${ico('ArrowLeftRight', 14)}切换视角</button>`}
      <button type="button" class="btn primary" onclick="closeModal()">关闭监控放大</button>`,
     true
   );
