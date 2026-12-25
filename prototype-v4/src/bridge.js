@@ -1,4 +1,4 @@
-// Libra V4 — Unified Helper Bridge for V3 3-Engine Studio (Flowable + LiteFlow + AMIS) & V4 Domain App
+// Libra V4 — Unified Helper Bridge for 3-Engine Studio (Flowable + LiteFlow + AMIS) & V4 Domain App
 
 const $ = id => document.getElementById(id);
 const TODAY = DAY;
@@ -23,7 +23,7 @@ const ico = (name, size = 16, cls = '') => {
   return `<svg class="ico ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 };
 
-// Studio UI helper primitives expected by v3 engine.js & editors.js
+// Studio UI helper primitives
 const btn = (text, act, icon = '', style = '', end = '') =>
   `<button type="button" class="btn ${style}" onclick="${act}">${icon ? ico(icon, 15) : ''}${text}${end ? ico(end, 15) : ''}</button>`;
 const iconBtn = (icon, label, act) =>
@@ -58,7 +58,7 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('open');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('open'), 2700);
+  toastTimer = setTimeout(() => el.classList.remove('open'), 2900);
 }
 
 // Unified Architectural Modal Dialog (#layer) serving both Studio & V4 App
@@ -76,7 +76,8 @@ function modal(titleText, bodyHtml, footerHtml = '', wide = false) {
   const dlg = $('layer');
   if (!dlg) return;
   dlg.className = wide ? 'wide' : '';
-  dlg.innerHTML = `<div class="mHead"><h3>${titleText}</h3><button type="button" class="mClose" onclick="closeLayer()" aria-label="关闭">${ico('X', 16)}</button></div>
+  dlg.setAttribute('aria-labelledby', 'layerTitle');
+  dlg.innerHTML = `<div class="mHead"><h3 id="layerTitle">${titleText}</h3><button type="button" class="mClose" onclick="closeLayer()" aria-label="关闭">${ico('X', 16)}</button></div>
     <div class="mBody studioRoot">${bodyHtml}</div>
     ${footerHtml ? `<div class="mFoot">${footerHtml}</div>` : ''}`;
   if (!dlg.open) dlg.showModal();
@@ -95,7 +96,7 @@ function copyText(text) {
 }
 
 function persistState() {
-  // In-memory live session (keeps demo crisp & clean across reloads)
+  // In-memory live session (reloading starts cleanly from Day-0 fresh boot)
 }
 
 // Studio Navigation Bridge
@@ -117,39 +118,67 @@ function go(pageKey) {
   window.scrollTo(0, 0);
 }
 
-// Bridge Studio's "新建收发单验证 Vx" CTA straight to Clerk Order flow
-function openNewJobModal(tplKey) {
+function openProjectWithTemplate(tplKey) {
+  go('projects');
+  openAddProjectModal(tplKey);
+}
+
+// The target of a publish action can differ from the current workbench.
+function openNewJobModal(tplKey, projectId = state.currentProjectId, modeId = null) {
   closeLayer();
+  const prj = getProject(projectId) || getActiveProject();
+  if (!prj) return openProjectWithTemplate(tplKey);
   const tpl = state.templates && state.templates[tplKey];
+  const modes = tpl ? getReceivingModesForTemplate(tpl.key, prj.id) : [];
+  const mode = modeId ? modes.find(m => m.id === modeId) : modes[0];
+  if (tpl && !mode) {
+    setAdminTab('templates', prj.id);
+    return toast(`请先在「业务模板」中将「${tpl.name} V${tpl.version}」绑定到对应收货方式`);
+  }
+  if (!getAuthorizedProjects().some(p => p.id === prj.id)) return toast('未获该项目授权');
+  if (state.currentProjectId !== prj.id) switchActiveProject(prj.id, { silent: true });
+  const hasContracts = getProjectContracts(prj.id).some(c => c.status === 'active' && getContractRemaining(c) > 0);
   state.role = 'clerk';
   state.screen = 'clerk';
-  state.clerkTab = 'orders';
+  state.clerkTab = 'workbench';
+  state.clerkSheet = hasContracts ? 'orders' : null;
   render();
-  toast(tpl ? `已切换至物料员要货订单，可选择关联合同验证「${tpl.name} V${tpl.version}」` : '已切换至物料员要货订单');
+  toast(hasContracts
+    ? (tpl ? `已切换至物料员端，可选择关联合同与「${mode.label}」验证「${tpl.name} V${tpl.version}」` : '已切换至物料员要货订单')
+    : `已切换至「${prj.shortName}」物料员端；当前尚无生效供货合同，请先登记合同后再建单`);
 }
 
 // Bridge AMIS Widget Preview Helpers (Quota Bar + Field Change + E-Sign + Camera Zoom)
 function computeQuota(orderKey) {
-  const o = ORDERS[orderKey] || ORDERS.mix;
-  let used = o.base || 0;
-  let held = 0;
-  for (const r of getProjectReceipts()) {
-    // Converting a receipt cannot move its reservation to the new template's example order.
-    if ((r.quotaOrderKey ?? getReceiptTemplate(r)?.orderKey) !== orderKey) continue;
-    if (r.lockedQty != null) used += r.lockedQty;
-    else if (!isReceiptDone(r)) held += (r.declared || 0);
+  const liveOrd = (typeof getProjectOrders === 'function' ? getProjectOrders() : []).find(o => o.id === orderKey)
+    || (typeof getProjectOrders === 'function' ? getProjectOrders()[0] : null);
+  if (liveOrd) {
+    let held = 0;
+    for (const r of getProjectReceipts()) {
+      if (r.orderId !== liveOrd.id) continue;
+      if (r.lockedQty == null && !isReceiptDone(r)) held += (r.declared || 0);
+    }
+    const used = liveOrd.receivedQty || 0;
+    const total = liveOrd.plannedQty || 0;
+    return { used, held, left: Math.max(0, total - used - held), total, hasLive: true, mat: getMaterial(liveOrd.materialId), order: liveOrd };
   }
-  return { used, held, left: o.planned - used - held, total: o.planned };
+  return { used: 0, held: 0, left: 0, total: 0, hasLive: false, mat: null, order: null };
 }
 
 function renderQuotaBlock(orderKey) {
   const q = computeQuota(orderKey);
-  const o = ORDERS[orderKey] || ORDERS.mix;
+  if (!q.hasLive || !q.total) {
+    return `<div class="quotaBody">
+      <div class="subSmall">运行期自动关联本车要货订单，实时核算已收、在途预留与剩余可收额度。</div>
+    </div>`;
+  }
+  const unit = q.mat?.unit || 't';
+  const precision = q.mat?.precision ?? 2;
   const pct = v => Math.min(100, Math.max(0, v / Math.max(1, q.total) * 100));
   return `<div class="quotaBody">
-    <div class="row between quotaTop"><span>${orderKey === 'return' ? '剩余可退额度' : '剩余可收额度'}</span><strong>${fmtNum(Math.max(q.left, 0), o.precision)} <small>${o.unit}</small></strong></div>
+    <div class="row between quotaTop"><span>剩余可收额度</span><strong>${fmtNum(Math.max(q.left, 0), precision)} <small>${h(unit)}</small></strong></div>
     <div class="bar"><b style="width:${pct(q.used)}%"></b><b style="width:${pct(q.held)}%"></b></div>
-    <div class="legend">${pair('<i></i>已完结', fmtQty(orderKey, q.used))}${pair('<i></i>在途预留', fmtQty(orderKey, q.held))}${pair('<i></i>供货总量', fmtQty(orderKey, q.total))}</div>
+    <div class="legend">${pair('<i></i>已完结', `${fmtNum(q.used, precision)} ${h(unit)}`)}${pair('<i></i>在途预留', `${fmtNum(q.held, precision)} ${h(unit)}`)}${pair('<i></i>计划总量', `${fmtNum(q.total, precision)} ${h(unit)}`)}</div>
   </div>`;
 }
 
@@ -159,7 +188,7 @@ function updateAmisField(fieldName, val, previewOnly) {
   const values = previewOnly ? state.amisPreviewValues : (rec.formValues ||= {});
   values[fieldName] = val;
   const tpl = previewOnly ? null : getReceiptTemplate(rec);
-  const pg = previewOnly ? amisContext().pg : tpl.pages[getWorkbenchSteps(tpl)[rec.step]?.pageId];
+  const pg = previewOnly ? amisContext().pg : tpl?.pages?.[getWorkbenchSteps(tpl)[rec.step]?.pageId];
   const blocks = allAmisBlocks(pg, true);
   const source = blocks.find(b => b.name === fieldName);
   if (rec && ['pumpType', 'unloadChecked'].includes(fieldName)) rec[fieldName] = val;
@@ -184,7 +213,7 @@ function updateAmisField(fieldName, val, previewOnly) {
 function signWidgetField(fieldName, previewOnly) {
   const rec = !previewOnly && getReceiptById(state.activeReceiptId);
   const mobile = rec && getReceivingMode(rec.receivingMode).kind === 'non_weighing';
-  const sig = `${state.userName} / ${mobile ? '现场交货人' : '司机王师傅'} 已签`;
+  const sig = `${state.userName} / ${mobile ? '现场交货人' : '送货司机'} 已签`;
   if (previewOnly) {
     state.amisPreviewValues[fieldName] = sig;
     render();

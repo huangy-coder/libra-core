@@ -139,7 +139,7 @@ function buildAmisRuntimeContext(input = {}) {
   const projectId = live?.projectId || input.liveOrder?.projectId;
   const prj = input.liveProject || (projectId && typeof getProject === 'function' && getProject(projectId)) ||
     (typeof getActiveProject === 'function' && getActiveProject()) || {};
-  const cars = input.cars || (!live && typeof getActiveReceipts === 'function' && getActiveReceipts(prj.id)) || [];
+  const cars = input.cars || (!live && prj.id && typeof getActiveReceipts === 'function' && getActiveReceipts(prj.id)) || [];
   const rec = live || cars.find(r => !input.liveOrder?.id || r.orderId === input.liveOrder.id) || {};
   const ord = input.liveOrder || (rec.orderId && typeof getOrder === 'function' && getOrder(rec.orderId)) || {};
   const contract = input.liveContract || (ord.contractId && typeof getContract === 'function' && getContract(ord.contractId));
@@ -153,7 +153,7 @@ function buildAmisRuntimeContext(input = {}) {
   const tpl = input.tpl || liveTpl || studio.tpl ||
     (rec.orderId && typeof getReceiptTemplate === 'function' && getReceiptTemplate(rec));
   const evaluation = typeof evaluateGatewayForTemplate === 'function' && typeof getGatewayCapabilities === 'function'
-    ? evaluateGatewayForTemplate(tpl, session?.activeGatewayId) : null;
+    ? evaluateGatewayForTemplate(tpl, prj.id ? session?.activeGatewayId : 'MOBILE_NONE') : null;
   const capabilities = evaluation?.caps;
   const gateway = capabilities && {
     id: capabilities.gatewayId, station: capabilities.station, isMobile: capabilities.isMobile, capabilities, evaluation
@@ -170,35 +170,38 @@ function buildAmisRuntimeContext(input = {}) {
   const formValues = input.formValues ?? (live ? rec.formValues : session?.amisPreviewValues) ?? {};
   const staticData = page.staticData || {};
   const blocks = typeof allAmisBlocks === 'function' ? allAmisBlocks(page) : page.blocks || [];
-  const orderKey = tpl?.orderKey ?? input.orderKey ?? 'mix';
+  const orderKey = tpl?.orderKey ?? input.orderKey ?? null;
   const sample = typeof getOrderOrDefault === 'function' ? getOrderOrDefault(orderKey) : {};
-  const gross = Number(rec.gross ?? rec.grossKg ?? sample.gross ?? prj.scaleIdleKg ?? 0);
-  const tare = Number(rec.tare ?? rec.tareKg ?? sample.tare ?? 0);
-  const ship = Number(rec.declared ?? sample.qty ?? 0);
+  const gross = Number(rec.gross ?? rec.grossKg ?? (live ? 0 : sample.gross) ?? prj.scaleIdleKg ?? 0);
+  const tare = Number(rec.tare ?? rec.tareKg ?? (live ? 0 : sample.tare) ?? 0);
+  const ship = Number(rec.declared ?? (live ? 0 : sample.qty) ?? 0);
   const netKg = Math.max(0, gross - tare);
   const camKey = mat?.camKey === 'steel' || (!mat?.camKey && orderKey === 'steel') ? 'steel' : 'concrete';
   const project = {
-    id: prj.id, name: prj.name, shortName: prj.shortName || prj.name, station: prj.station,
-    stationShort: prj.stationShort || prj.station, gatewayId: prj.gatewayId, alarmPolicy: prj.alarmPolicy,
-    operator: prj.operator ?? session?.userName ?? prj.manager, weightKg: prj.weightKg ?? prj.scaleIdleKg ?? gross
+    id: prj.id || '', name: prj.name || '未选择项目', shortName: prj.shortName || prj.name || '未选择项目',
+    station: prj.station || '未配置磅房',
+    stationShort: prj.stationShort || prj.station || '未配置磅房', gatewayId: prj.gatewayId || '',
+    alarmPolicy: prj.alarmPolicy || 'review',
+    operator: prj.operator ?? session?.userName ?? prj.manager ?? '系统管理员',
+    weightKg: prj.weightKg ?? prj.scaleIdleKg ?? gross
   };
   const orderMode = ord.receivingMode || 'weighbridge_std';
   const receiptMode = rec.receivingMode || orderMode;
   const receivingModeLabel = modeId => typeof getReceivingMode === 'function' ? getReceivingMode(modeId).label : modeId;
   const order = {
-    id: ord.id || rec.orderId || sample.code, sitePart: ord.sitePart ?? sample.note,
+    id: ord.id || rec.orderId || sample.code || '未关联订单', sitePart: ord.sitePart ?? sample.note ?? '待指定施工部位',
     receivingMode: orderMode, receivingModeLabel: receivingModeLabel(orderMode),
     plannedQty: ord.plannedQty ?? sample.planned ?? 0, receivedQty: ord.receivedQty ?? sample.base ?? 0,
     expectedDate: ord.expectedDate ?? (typeof DAY === 'string' ? DAY : '')
   };
   order.remainingQty = typeof getOrderRemaining === 'function' ? getOrderRemaining(order) : Math.max(0, order.plannedQty - order.receivedQty);
   const material = {
-    name: mat?.name ?? sample.name, spec: mat?.spec ?? sample.spec, unit: mat?.unit ?? sample.unit,
+    name: mat?.name ?? sample.name ?? '待关联物料', spec: mat?.spec ?? sample.spec ?? '—', unit: mat?.unit ?? sample.unit ?? 't',
     density: mat?.density ?? (sample.unit === 'm³' ? 2400 : 1000)
   };
-  const supplier = { name: vendor?.name ?? sample.vendor, shortName: vendor?.shortName ?? vendor?.name ?? sample.vendor };
+  const supplier = { name: vendor?.name ?? sample.vendor ?? '待关联供应商', shortName: vendor?.shortName ?? vendor?.name ?? sample.vendor ?? '待关联供应商' };
   const id = rec.id || 'REC-PREVIEW';
-  const plate = rec.plate || (camKey === 'steel' ? '浙A·9H561' : '浙A·6K327');
+  const plate = rec.plate || '待登记车牌';
   const receipt = {
     id, plate, declared: ship, grossKg: gross, tareKg: tare, netKg, captures: rec.captures ?? 0,
     receivingMode: receiptMode, receivingModeLabel: receivingModeLabel(receiptMode),
@@ -208,12 +211,12 @@ function buildAmisRuntimeContext(input = {}) {
       orderId: order.id, plate, materialName: material.name, sitePart: order.sitePart, projectName: project.name,
       qtyText: `${ship.toFixed(mat?.precision ?? sample.precision ?? 2)} ${material.unit || ''}`
     }),
-    eSignImg: buildESignDataUri({ signer: formValues.driverName || rec.driverName || rec.signer || '王师傅', plate, receiptId: id })
+    eSignImg: buildESignDataUri({ signer: formValues.driverName || rec.driverName || rec.signer || '现场签收人', plate, receiptId: id })
   };
 
   const stage = node?.capabilityId === 'cap_weigh_tare' ? 'tare' : 'gross';
   const result = chain && typeof executeLiteFlowChain === 'function'
-    ? executeLiteFlowChain(chain, { orderKey, gross, tare, ship, stage, formValues, gateway,
+    ? executeLiteFlowChain(chain, { orderKey, gross, tare, ship, stage, formValues, gateway, alarmPolicy: project.alarmPolicy,
         plate, captures: receipt.captures, material: mat || material, deduct: rec.deduct })
     : typeof computeTemplateQuantity === 'function' ? computeTemplateQuantity(tpl, gross, tare, ship, formValues) : {};
   const outputs = {

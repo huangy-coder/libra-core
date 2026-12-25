@@ -172,6 +172,21 @@
 .studioRoot select:is([data-receiving-mode], [data-matrix-template]):hover { border-color: var(--cobalt); }
 .studioRoot .nameCell { white-space: normal; text-align: left; gap: 10px; overflow-wrap: anywhere; }
 .studioRoot .nameCell:hover b { color: var(--cobalt); }
+.studioRoot .nameCell .subSmall { display: block; margin-top: 2px; text-wrap: balance; }
+.studioRoot [data-section="company-template-library"] th:first-child { width: 27%; }
+.studioRoot [data-section="company-template-library"] th:nth-child(5) { width: 20%; }
+.studioRoot .templateUses { gap: 4px; }
+.studioRoot .templateUses button { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.studioRoot .templateUses button:hover { text-decoration: underline; }
+.studioRoot [data-section="receiving-mode-bindings"] { scroll-margin-top: 72px; }
+.studioRoot .empty.bindingEmpty { padding: 4px 16px 22px; font-size: 13px; }
+.studioRoot .publishOwnership {
+  background: var(--cobaltTint); color: var(--cobalt); padding: 10px 12px;
+  border-radius: 4px; font-size: 13px; font-weight: 600; margin-bottom: 8px;
+}
+.studioRoot .publishModes { margin: 0 0 14px; }
+.studioRoot .publishModes h4 { font-size: 13px; margin-bottom: 5px; }
+.studioRoot .publishModes .grantPickGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 .studioRoot .startBlank {
   width: calc(100% - 36px); margin: 0 18px 18px;
   background: var(--white); border: 1px dashed var(--cobaltLine); border-radius: 4px;
@@ -239,7 +254,6 @@
   flex: none; background: #F4F6F8;
 }
 .studioRoot .editName { gap: 10px; min-width: 0; }
-.studioRoot .editName .projSwitcher select { max-width: 148px; }
 .studioRoot .editName h1 { font-size: 18px; font-weight: 600; overflow: hidden; }
 .studioRoot .editName h1 button {
   font: inherit; color: var(--ink); display: inline-flex; align-items: center; gap: 5px;
@@ -601,8 +615,9 @@ dialog#layer {
   width: min(560px, 94vw); max-height: 89vh; background: var(--paper); color: var(--ink);
   box-shadow: 0 24px 64px rgba(16, 22, 29, 0.28);
 }
+dialog#layer:modal { overscroll-behavior: contain; }
 dialog#layer.wide { width: min(860px, 95vw); }
-dialog#layer::backdrop { background: rgba(20, 27, 36, 0.34); }
+dialog#layer::backdrop { background: rgba(20, 27, 36, 0.34); overflow: hidden; overscroll-behavior: contain; }
 
 @media (max-width: 1120px) {
   .studioRoot .studioShell { height: auto; min-height: 0; }

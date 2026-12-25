@@ -1,4 +1,4 @@
-// System components and project-specific blocks share the renderer, but have separate palettes.
+// System components and company blocks share the renderer, but have separate palettes.
 const AMIS_SYSTEM_GROUPS = {
   '布局容器': [
     ['flex','Flex 布局','Rows3'], ['grid-2','分栏','Split'], ['container','容器','Box'],
@@ -52,9 +52,9 @@ const AMIS_IMAGE_SHORTCUTS = [
   ['随车送货单','${receipt.deliveryNoteImg}'], ['电子签名','${receipt.eSignImg}']
 ];
 const AMIS_DEFAULTS = {
-  cards: { label:'到场物料', items:['商品混凝土 C35 | 32.00 m³ | 已验收','螺纹钢 Φ22 | 18.50 t | 待复核'] },
-  list: { label:'到货清单', items:['浙A·6K327 | 东门 1 号磅 | 已过磅','浙A·9H561 | 卸货区 | 验收中'] },
-  chart: { label:'分时收货量', chartType:'bar', unit:'m³', items:['08时|12','09时|20','10时|16','11时|32','12时|24','13时|28'] },
+  cards: { label:'到场物料', items:['物料项 A | 0.00 | 待验收','物料项 B | 0.00 | 待复核'] },
+  list: { label:'到货清单', items:['待登记车辆 | 磅房 | 待过磅','待验收批次 | 现场区 | 验收中'] },
+  chart: { label:'分时收货量', chartType:'bar', unit:'m³', items:['08时|0','09时|0','10时|0','11时|0','12时|0','13时|0'] },
   'input-text': { placeholder:'请输入内容' }, textarea: { placeholder:'请输入内容' },
   'input-number': { label:'数值字段', name:'slumpMm', placeholder:'请输入数值', unit:'mm' },
   select: { options:['合格','不合格'], placeholder:'请选择' },
@@ -65,8 +65,8 @@ const AMIS_DEFAULTS = {
   checkboxes: { options:['随车单据','外观','规格'] }, radios: { options:['合格','不合格'] },
   checkbox: { defaultValue:false },
   switch: { label:'自动抓拍', defaultValue:true, onText:'开启', offText:'关闭' },
-  'input-range': { label:'收货比例', min:0, max:100, step:1, defaultValue:65, unit:'%' },
-  'input-rating': { label:'到货质量', defaultValue:4 },
+  'input-range': { label:'收货比例', min:0, max:100, step:1, defaultValue:50, unit:'%' },
+  'input-rating': { label:'到货质量', defaultValue:5 },
   'button-group-select': { label:'处理方式', options:['接收','复核','退回'], defaultValue:'接收' },
   'input-date': { defaultValue:DAY }, 'input-time': { defaultValue:'08:30' },
   'input-datetime': { defaultValue:DAY + 'T08:30' }, 'input-date-range': { defaultValue:[DAY, DAY] },
@@ -79,35 +79,35 @@ const AMIS_DEFAULTS = {
   'button-group': { items:['保存记录','发起复核','提交验收'], buttonLevel:'primary' },
   'button-toolbar': { items:['刷新','导出','打印'], buttonLevel:'default' },
   nav: { items:['要货订单','在场车辆','验收记录'], orientation:'horizontal', active:1 },
-  breadcrumb: { items:['项目管理','滨江新城二期','进场收货'] },
-  pagination: { max:8, active:1 },
-  'search-box': { placeholder:'搜索订单或车牌', items:['浙A·6K327','浙A·9H561','ORD-2612-018'] },
+  breadcrumb: { items:['项目管理','当前项目','进场收货'] },
+  pagination: { max:5, active:1 },
+  'search-box': { placeholder:'搜索订单或车牌', items:['订单编号','车牌号','物料名称'] },
   link: { label:'查看收货说明', url:'#workbench', text:'按订单核对车牌、物料与数量，确认后提交验收。' },
   'action-dialog': { label:'查看验收要求', text:'请核对送货凭证、物料规格与现场影像，确认无误后签收。', buttonLevel:'default' },
   tpl: { text:'本次验收须核对随车单据、车牌号与实际过磅数据。' },
   heading: { text:'进场验收记录', level:'h3' },
-  tag: { text:'商品混凝土', tagTone:'cobalt' }, status: { text:'计量设备在线', tagTone:'sage' },
+  tag: { text:'现场验收', tagTone:'cobalt' }, status: { text:'计量设备在线', tagTone:'sage' },
   image: {
     label:'进场抓拍', caption:'${project.stationShort} · ${receipt.plate}', src:'${receipt.frontPhotoUrl}',
     defaultImage:'libra://camera/concrete/front', thumbMode:'cover', imgHeight:196, enlargeAble:true, imageIndex:0
   },
   carousel: { items:['车头全景','车尾俯拍','钢材进场','钢材出场'], active:1 },
-  avatar: { text:'林嘉宁', caption:'现场物料员' },
-  card: { label:'随车送货单', text:'商品混凝土 C35 · 8.00 m³', caption:'ORD-2612-018' },
-  property: { label:'本车信息', items:['车牌号 | 浙A·6K327','收货物料 | 混凝土 C35','送货量 | 8.00 m³'] },
-  progress: { label:'订单执行进度', percent:72, tagTone:'cobalt' },
-  steps: { items:['车辆进场','过磅','卸货验收','完成'], active:2 },
-  timeline: { label:'作业轨迹', items:['10:24 | 毛重锁定 36,840 kg','10:21 | 车牌识别通过','10:18 | 车辆登记进场'] },
-  qrcode: { text:'ORD-2612-018', caption:'扫码查看要货订单' },
+  avatar: { text:'${project.operator}', caption:'现场值班人员' },
+  card: { label:'随车送货单', text:'${material.name} · ${receipt.declared} ${material.unit}', caption:'${order.id}' },
+  property: { label:'本车信息', items:['车牌号 | 待登记车牌','收货物料 | 待关联物料','送货量 | 0.00'] },
+  progress: { label:'订单执行进度', percent:0, tagTone:'cobalt' },
+  steps: { items:['车辆进场','过磅','卸货验收','完成'], active:1 },
+  timeline: { label:'作业轨迹', items:['步骤 1 | 登记进场','步骤 2 | 现场称重与验收'] },
+  qrcode: { text:'${order.id}', caption:'扫码查看要货订单' },
   video: { label:'现场监控回放', duration:45, imageIndex:0 },
   audio: { label:'验收语音记录', duration:28 },
-  'stat-card': { label:'今日收货量', defaultValue:132, unit:'m³', trend:'+12.8%' },
+  'stat-card': { label:'今日收货量', defaultValue:0, unit:'t', trend:'0%' },
   markdown: { text:'### 验收说明\n请核对**物料规格**和送货凭证。\n- 确认车牌号\n- 留存现场照片' },
-  'json-view': { label:'过磅数据', text:'{"plate":"浙A·6K327","grossKg":36840,"stable":true}' },
+  'json-view': { label:'过磅数据', text:'{"plate":"","grossKg":0,"stable":true}' },
   alert: { text:'请核对车辆信息与称重数据', level:'info' }, divider: { label:'验收信息' },
   'tooltip-wrapper': { text:'确定量', caption:'根据合同计量规则计算的最终结算数量' },
   iframe: { label:'项目看板', url:'/libra/project/overview' },
-  log: { label:'地磅遥测', items:['车牌识别成功','重量稳定 36,840 kg','抓拍影像已存档'] },
+  log: { label:'地磅遥测', items:['等待车辆上磅','地磅回零检测正常'] },
   'custom-html': { text:'<strong>计量记录</strong>\n<p>请核对本车收货信息。</p>' }
 };
 
@@ -132,6 +132,7 @@ function findAmisBlock(pg, id) {
 }
 
 function amisContext(tpl = getStudioDraft()) {
+  if (!tpl) return { tpl: null, pg: null, node: null, chain: null, at: null, block: null, wb: getPageWorkbenchConfig(null, null) };
   const pg = tpl.pages[state.selectedPageId];
   const node = tpl.flow.nodes.find(n => n.pageId === pg?.id);
   const chain = tpl.chains[node?.chainId];
@@ -415,7 +416,7 @@ function saveAmisControl() {
   state.amisLeftTab = 'components';
   state.amisPaletteQuery = '';
   render();
-  toast('已存入本项目的「我的控件」');
+  toast('已存入公司模板库的「我的控件」');
 }
 
 function applyAmisJson() {
@@ -465,7 +466,7 @@ function renderAmisPalette() {
     ? Object.entries(AMIS_SYSTEM_GROUPS).map(([name, defs], i) => group(`sys${i}`, name, defs)).join('')
     : group('plugins', 'Libra 插件专用组件', listInstalledWidgets().map(w => [w.id,w.name,w.icon,`addPluginWidgetBlock('${w.id}')`]), true)
       + group('workbench', '工作台业务区块', AMIS_WORKBENCH_BLOCKS, true)
-      + group('saved', '我的控件（本项目复用）', state.customFields.map((b,i) => [b.type,b.label,'BookmarkPlus',`insertAmisBlock(state.customFields[${i}])`]), true);
+      + group('saved', '我的控件（公司内复用）', state.customFields.map((b,i) => [b.type,b.label,'BookmarkPlus',`insertAmisBlock(state.customFields[${i}])`]), true);
   return result || '<div class="aePlaceholder">没有匹配的组件</div>';
 }
 
@@ -550,7 +551,7 @@ function renderAmisCanvas({ tpl, pg, node, chain }) {
 function previewWorkbenchAction(action) {
   if (action === 'submit') return validateAmisPreview();
   const { tpl } = amisContext();
-  const messages = { queue: `在场车辆 · ${getActiveReceipts(getActiveProject().id).length} 辆`, detail: `关联模板 · ${tpl.name}`,
+  const messages = { queue: `在场车辆 · ${getActiveReceipts().length} 辆`, detail: `关联模板 · ${tpl?.name || '未选择模板'}`,
     exception: '预览模式 · 已模拟异常申请', capture: '预览模式 · 已模拟抓拍留证' };
   toast(messages[action]);
 }

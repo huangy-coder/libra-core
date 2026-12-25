@@ -1,11 +1,13 @@
 // Libra Prototype V3 - Unified Template Catalog, Flowable/LiteFlow/AMIS Studio & Plugin Center
 
 const QUICK_BUSINESS_NODES = [
-  { key: 'weigh_gross', label: '进场称重', icon: 'Gauge', tone: 'purple', capId: 'cap_weigh_gross', actionLabel: '确认毛重', desc: '毛重读数与抓拍' },
-  { key: 'site_check', label: '现场检查', icon: 'ClipboardCheck', tone: 'teal', capId: 'cap_site_check', actionLabel: '提交检查', desc: '质量检查或坍落度' },
-  { key: 'unload', label: '卸货验收', icon: 'PackageCheck', tone: 'teal', capId: 'cap_unload_inspect', actionLabel: '确认验收', desc: '核对部位与卸空' },
-  { key: 'weigh_tare', label: '出场称重', icon: 'Gauge', tone: 'purple', capId: 'cap_weigh_tare', actionLabel: '确认皮重', desc: '空车皮重与留证' },
-  { key: 'calc_qty', label: '数量认定', icon: 'Calculator', tone: 'blue', capId: 'cap_concrete_qty', actionLabel: '确认收货', desc: '净重扣减与容差' },
+  { key: 'weigh_gross', label: '进场称重', icon: 'Gauge', tone: 'purple', capId: 'cap_weigh_gross', actionLabel: '确认毛重并放行卸货', desc: '毛重读数、三态车牌与抓拍' },
+  { key: 'site_check', label: '现场检查', icon: 'ClipboardCheck', tone: 'teal', capId: 'cap_site_check', actionLabel: '提交检查', desc: '质量检查或坍落度抽检' },
+  { key: 'unload', label: '卸货验收', icon: 'PackageCheck', tone: 'teal', capId: 'cap_unload_inspect', actionLabel: '确认卸空并回磅称皮', desc: '核对部位与卸空确认' },
+  { key: 'weigh_tare', label: '出场称重', icon: 'Gauge', tone: 'purple', capId: 'cap_weigh_tare', actionLabel: '确认皮重并核算数量', desc: '空车皮重与出场留证' },
+  { key: 'calc_qty', label: '数量认定', icon: 'Calculator', tone: 'blue', capId: 'cap_concrete_qty', actionLabel: '锁定确定量并回写订单', desc: '净重换算、容差与锁量' },
+  { key: 'mobile_count', label: '非称重 · 现场点数', icon: 'ClipboardList', tone: 'green', capId: 'cap_custom_form', actionLabel: '确认点数并签认锁量', desc: '无网关点验件数与理重折算' },
+  { key: 'mobile_direct', label: '非称重 · 拍照直收', icon: 'Smartphone', tone: 'green', capId: 'cap_custom_form', actionLabel: '确认直收并锁量', desc: '无网关现场拍照与实收签认' },
   { key: 'gate_pass', label: '出门条核发', icon: 'BadgeCheck', tone: 'blue', capId: 'cap_gate_pass', actionLabel: '签发并放行', desc: '签发门岗放行许可' }
 ];
 
@@ -13,10 +15,15 @@ function uid(prefix = 'id') {
   return prefix + '_' + Math.random().toString(36).slice(2, 8);
 }
 
-// ---------- Draft & Undo/Redo Management (from V1, upgraded for full V3 bundle) ----------
+// ---------- Draft & Undo/Redo Management ----------
 function getStudioDraft(key = state.templateKey) {
-  if (!state.templates[key]) {
-    state.templateKey = Object.keys(state.templates)[0];
+  const keys = Object.keys(state.templates || {});
+  if (!keys.length) {
+    state.templateKey = null;
+    return null;
+  }
+  if (!key || !state.templates[key]) {
+    state.templateKey = keys[0];
     key = state.templateKey;
   }
   if (!state.drafts[key]) state.drafts[key] = clone(state.templates[key]);
@@ -48,6 +55,9 @@ function mutateDraft(fn, opts = {}) {
     state._lastCoalesceKey = coalesceKey;
   }
   fn(draft);
+  // Hardware requirements are derived from the editable flow and page widgets.
+  delete draft.requiredCaps;
+  delete draft.optionalCaps;
   persistState();
   if (redraw) render();
   else updateStudioLiveChrome();
@@ -81,7 +91,7 @@ function saveDraftNow() {
   const dirty = isTemplateDirty();
   persistState();
   render();
-  toast(dirty ? '草稿已保存到当前项目' : '当前模板没有未保存的改动');
+  toast(dirty ? '草稿已保存到公司模板库' : '当前模板没有未保存的改动');
 }
 
 function updateStudioLiveChrome() {
@@ -97,6 +107,7 @@ function updateStudioLiveChrome() {
 }
 
 function openTemplateInStudio(key) {
+  if (!state.templates[key]) return;
   state.templateKey = key;
   const tpl = getStudioDraft(key);
   state.studioView = 'flowable';
@@ -105,24 +116,15 @@ function openTemplateInStudio(key) {
   state.selectedChainId = Object.keys(tpl.chains)[0] || null;
   state.selectedPageId = Object.keys(tpl.pages)[0] || null;
   state.selectedChainItemUid = null;
-  state.selectedAmisBlockUid = null;
+  resetAmisSelection();
   state.lfSimResult = null;
   state._lastCoalesceKey = null;
   go('studio');
 }
 
 // =========================================================================
-// 0. TEMPLATE CATALOG PAGE (Project Templates vs Example Templates)
+// 0. COMPANY TEMPLATE LIBRARY AND PROJECT BINDINGS
 // =========================================================================
-function renderTemplateProjectPicker() {
-  return `<label class="projSwitcher">
-    ${ico('HardHat', 14)}
-    <select aria-label="编排项目" onchange="switchActiveProject(this.value, { silent: true })">
-      ${renderProjectOptions(state.currentProjectId)}
-    </select>
-  </label>`;
-}
-
 function gatewayCompatibilitySummary({ status, caps, reasons }) {
   const [label, tone] = {
     full: [caps.isMobile ? '移动态可用' : '完整模式', 'sage'],
@@ -137,15 +139,22 @@ function gatewayCompatibilitySummary({ status, caps, reasons }) {
   return `${tag(label, tone)}<span class="gwFitReason" title="${h(reasons.join('；'))}">${h(explanation)}</span>`;
 }
 
-function renderGatewayMatrix(templates) {
+function renderGatewayMatrix(templates, project) {
+  if (!templates.length) {
+    return `<section class="card tableCard spacer gwMatrix" data-section="gateway-compat-matrix">
+      <div class="cardTitle">${boxHead('项目 × 网关能力适配矩阵', tag('自动预检', 'gray'))}</div>
+      <div class="empty">${ico('RadioTower', 24)}<span>创建模板后可立即预检无网关 / 移动现场。选定项目后将同时比对该项目的现场网关。</span></div>
+    </section>`;
+  }
   const matrixTpl = templates.find(t => t.key === state.matrixTemplateKey) ||
-    templates.find(t => t.key === state.templateKey) || state.templates.mix;
-  const picker = `<label class="row gwMatrixPicker">业务模板
+    templates.find(t => t.key === state.templateKey) || templates[0];
+  const picker = `<div class="row wrap">${project ? tag(h(project.name), 'blue') : ''}
+    <label class="row gwMatrixPicker">业务模板
     <select data-matrix-template onchange="state.matrixTemplateKey=this.value;render()">
       ${templates.map(t => `<option value="${h(t.key)}"${t === matrixTpl ? ' selected' : ''}>${h(t.name)} ${t.version ? 'V' + t.version : '未发布'}</option>`).join('')}
     </select>
-  </label>`;
-  const rows = evaluateTemplateGatewayMatrix(matrixTpl, state.currentProjectId).map(row => `
+  </label></div>`;
+  const rows = evaluateTemplateGatewayMatrix(matrixTpl, project?.id ?? null).map(row => `
     <tr data-matrix-gateway="${h(row.gatewayId)}" data-status="${row.status}">
       <td><div><b>${h(row.name)}</b><div class="subSmall">${h(row.caps.isMobile ? row.station : row.gatewayId)}</div></div></td>
       <td>${renderGatewayCapability(row.caps, 'SCALE')}</td>
@@ -159,70 +168,84 @@ function renderGatewayMatrix(templates) {
   </section>`;
 }
 
-function templatesCatalogPage() {
-  const all = Object.values(state.templates);
-  const projectTpls = all.filter(t => !t.isExample).reverse();
-  const exampleTpls = all.filter(t => t.isExample);
-  const publishedTpls = all.filter(t => t.version > 0);
-  const bindingRows = RECEIVING_MODES.map(m => {
-    const boundTpl = getTemplateForReceivingMode(m.id, state.currentProjectId);
-    const category = m.kind === 'weighing' ? tag('称重型', 'cobalt') : tag('非称重型', 'sage');
-    return `<tr>
-      <td><div class="row wrap modeName"><b>${h(m.label)}</b>${category}${tag(m.requiredCaps.includes('SCALE') ? '需地磅 SCALE' : '无网关依赖', 'gray')}</div></td>
-      <td>${h(m.desc)}</td>
-      <td>
-        <select data-receiving-mode="${m.id}" aria-label="${h(m.label)}绑定模板" onchange="setProjectReceivingModeTemplate('${m.id}', this.value)">
-          ${publishedTpls.map(t => `<option value="${h(t.key)}"${t.key === boundTpl.key ? ' selected' : ''}>${h(t.name)} V${t.version}</option>`).join('')}
-        </select>
-      </td>
-      <td>${boundTpl ? link('编排模板', `openTemplateInStudio('${boundTpl.key}')`) : ''}</td>
-    </tr>`;
-  });
+function templateComposition(tpl) {
+  const nodes = tpl.flow.nodes.filter(n => n.type !== 'start' && n.type !== 'end').length;
+  return `${nodes} 业务节点 · ${Object.keys(tpl.chains).length} 链 · ${Object.keys(tpl.pages).length} 页`;
+}
 
-  const renderRows = list => renderTable(
-    ['模板名称', '关联收货方式', '流程节点', '发布版本', '状态', '操作'],
-    list.map(t => {
-      const draft = state.drafts[t.key] || t;
-      const dirty = isTemplateDirty(t.key);
-      const modes = getReceivingModesForTemplate(t.key, state.currentProjectId);
-      const { requiredCaps } = getTemplateHardwareReqs(t);
-      const bizCount = (draft.flow?.nodes || []).filter(n => n.type !== 'start' && n.type !== 'end').length;
-      const workCta = t.version > 0 ? link(templateNeedsVehicle(t) ? '新建收发单' : '发起作业', `openNewJobModal('${t.key}')`) : '';
-      return `<tr>
-        <td><button type="button" class="row nameCell" onclick="openTemplateInStudio('${t.key}')"><span class="glyph blue sm">${ico('Layers3', 16)}</span><div><div class="row wrap"><b>${h(draft.name)}</b>${tag(requiredCaps.length ? '需地磅' : '无网关可用', 'gray')}</div><div class="subSmall">${h(draft.summary || '')}</div></div></button></td>
-        <td><div class="row wrap">${modes.length ? modes.map(m => tag(h(m.label), 'blue')).join('') : tag('未绑定', 'gray')}</div></td>
-        <td><span class="nowrap">${bizCount ? `${bizCount} 个节点 · ${Object.keys(draft.chains || {}).length} 链 · ${Object.keys(draft.pages || {}).length} 页` : '空白画布'}</span></td>
-        <td>${t.version > 0 ? tag('V' + t.version, 'gray') : '<span class="muted">未发布</span>'}</td>
-        <td>${t.version === 0 ? tag('未发布草稿', 'orange', true) : dirty ? tag('有草稿', 'orange', true) : tag('已发布', 'green', true)}</td>
-        <td><div class="row endRow">${link('编排', `openTemplateInStudio('${t.key}')`)}${link('复制', `openNameTemplateModal('copy','${t.key}')`)}${workCta}</div></td>
-      </tr>`;
-    })
-  );
-
+function renderCompanyTemplateLibrary(templates) {
   const blankCta = `<button type="button" class="startBlank" onclick="openNameTemplateModal('new')">
     <span class="glyph blue lg">${ico('Plus', 22)}</span>
-    <b>从空白画布开始</b>
-    <span>自由组合 Flowable 流程节点、LiteFlow 组件链与 AMIS / 插件页面</span>
+    <b>从空白画布开始创建首个公司级业务模板</b>
+    <span>组合 Flowable 流程、LiteFlow 组件链与 AMIS 页面，发布后可供全部项目选用</span>
   </button>`;
+  const rows = templates.map(t => {
+    const projects = getTemplateUsingProjects(t.key);
+    const hardware = getTemplateHardwareReqs(t).requiredCaps.includes('SCALE') ? '需地磅 SCALE' : '无网关可用';
+    const status = !t.version ? tag('未发布草稿', 'orange', true) :
+      isTemplateDirty(t.key) ? tag('有新草稿', 'orange', true) : tag('已发布', 'green', true);
+    const uses = projects.map(p => `<button type="button" class="sTag blue" data-using-project="${p.id}"
+      title="配置${h(p.name)}的收货方式" onclick="setAdminTab('templates','${p.id}')">${h(p.name)}</button>`).join('');
+    return `<tr data-template-key="${t.key}">
+      <td><button type="button" class="row nameCell" onclick="openTemplateInStudio('${t.key}')">
+        <span class="glyph blue sm">${ico('Layers3', 16)}</span>
+        <span><b>${h(t.name)}</b><span class="subSmall">${h(t.summary)}</span></span>
+      </button></td>
+      <td>${tag(hardware, 'gray')}</td>
+      <td>${templateComposition(t)}</td>
+      <td>${t.version ? tag('V' + t.version, 'gray') : '<span class="muted">未发布</span>'}</td>
+      <td><div class="row wrap templateUses">${uses || '<span class="muted">暂未被项目选用</span>'}</div></td>
+      <td>${status}</td>
+      <td><div class="row endRow">${link('编排', `openTemplateInStudio('${t.key}')`)}${link('复制', `openNameTemplateModal('copy','${t.key}')`)}</div></td>
+    </tr>`;
+  });
+  return `<section class="card tableCard" data-section="company-template-library">
+    <div class="cardTitle">${boxHead('公司业务模板库', tag(`共 ${rows.length} 个 · 已发布 ${getPublishedTemplates().length} 个`, 'gray'))}</div>
+    ${rows.length ? renderTable(['模板名称', '硬件范式', '节点 / 链 / 页', '版本', '已被项目引用', '状态', '操作'], rows) : blankCta}
+  </section>`;
+}
 
-  const activePrj = typeof getActiveProject === 'function' ? getActiveProject() : SITE;
-  const policyLabel = activePrj.alarmPolicy === 'record' ? '默认告警策略：仅留证放行' : '默认告警策略：阻断审批';
+function renderProjectTemplateBindings(project) {
+  const picker = project ? `<label class="projSwitcher">
+    ${ico('HardHat', 14)}
+    <select data-binding-project aria-label="选用模板的项目" onchange="switchActiveProject(this.value, { silent: true })">
+      ${renderProjectOptions(project.id)}
+    </select>
+  </label>` : '';
+  const rows = project ? RECEIVING_MODES.map(mode => {
+    const bound = getTemplateForReceivingMode(mode.id, project.id);
+    const category = mode.kind === 'weighing' ? tag('需地磅 SCALE', 'cobalt') : tag('无网关可用', 'sage');
+    return `<tr>
+      <td><div class="row wrap modeName"><b>${h(mode.label)}</b>${category}</div></td>
+      <td>${h(mode.desc)}</td>
+      <td><select data-receiving-mode="${mode.id}" aria-label="${h(mode.label)}绑定模板"
+          onchange="setProjectReceivingModeTemplate('${mode.id}', this.value, '${project.id}')">
+        ${renderModeTemplateOptions(getCompatibleTemplates(mode), bound?.key)}
+      </select></td>
+      <td><div class="row endRow">${bound
+        ? link(templateNeedsVehicle(bound) ? '新建收发单' : '发起作业', `openNewJobModal('${bound.key}', '${project.id}', '${mode.id}')`) +
+          link('解绑', `setProjectReceivingModeTemplate('${mode.id}', '', '${project.id}')`)
+        : link('新建模板', "openNameTemplateModal('new')")}</div></td>
+    </tr>`;
+  }) : [];
+  return `<section class="card tableCard spacer" data-section="receiving-mode-bindings">
+    <div class="cardTitle">${boxHead('项目选用配置（项目依赖业务模板）', picker)}</div>
+    ${project ? renderTable(['收货方式', '适用作业场景', '选用公司已发布模板', '操作'], rows) :
+      `<div class="empty bindingEmpty">
+        <span>尚未创建工程项目。现在即可编排、复制和发布公司模板，创建项目后再按收货方式选用。</span>
+        ${btn('前往项目管理', "setAdminTab('projects')", 'HardHat')}
+      </div>`}
+  </section>`;
+}
+
+function templatesCatalogPage() {
+  const project = getActiveProject();
+  // An unpublished template has only a draft. Bound projects and preflight use the published version when available.
+  const templates = Object.values(state.templates).reverse().map(t => t.version ? t : state.drafts[t.key] || t);
   return intro('业务模板',
     btn('旧 53 类映射', 'openLegacyMap()', 'BookOpen') + confirmBtn('新建模板', "openNameTemplateModal('new')", 'Plus'),
-    renderTemplateProjectPicker() + tag(policyLabel, activePrj.alarmPolicy === 'record' ? 'green' : 'orange')) +
-    `<section class="card tableCard" data-section="receiving-mode-bindings">
-      <div class="cardTitle">${boxHead('收货方式与业务模板绑定', tag('业务模板按收货方式关联，与物料解耦', 'gray'))}</div>
-      ${renderTable(['收货方式', '适用作业场景', '当前绑定业务模板', '操作'], bindingRows)}
-    </section>
-    ${renderGatewayMatrix(all)}
-    <section class="card tableCard spacer">
-      <div class="cardTitle">${boxHead('项目模板', tag(projectTpls.length + ' 个', 'gray'))}</div>
-      ${projectTpls.length ? renderRows(projectTpls) : blankCta}
-    </section>
-    <section class="card tableCard spacer">
-      <div class="cardTitle">${boxHead('示例模板', tag('可直接编排或复制到项目', 'gray'))}</div>
-      ${renderRows(exampleTpls)}
-    </section>`;
+    tag('公司级模板库 · 项目按收货方式选用', 'blue')) +
+    renderCompanyTemplateLibrary(templates) + renderProjectTemplateBindings(project) + renderGatewayMatrix(templates, project);
 }
 
 function openNameTemplateModal(mode, sourceKey = state.templateKey) {
@@ -271,6 +294,8 @@ function submitNameTemplate(mode, sourceKey) {
     base.version = 0;
     base.publishedAt = '';
     base.history = [];
+    delete base.requiredCaps;
+    delete base.optionalCaps;
     state.templates[newKey] = base;
     state.drafts[newKey] = clone(base);
   } else {
@@ -334,8 +359,17 @@ function openVersionHistoryModal() {
 // 1. UNIFIED FULL-VIEWPORT STUDIO SHELL
 // =========================================================================
 function studioPage() {
+  const tpl = getStudioDraft(state.templateKey);
+  if (!tpl) {
+    return `<div style="padding:26px 28px;max-width:1320px">${intro('模板工作室', confirmBtn('新建空白模板', "openNameTemplateModal('new')", 'Plus'), tag('公司级模板库', 'blue'))}${renderLedgerEmpty(
+      'Workflow',
+      '公司模板库尚无业务模板',
+      '无需先建项目。可直接从空白画布搭建 Flowable 流程、LiteFlow 组件链与 AMIS 现场作业页面。',
+      `<button type="button" class="btn primary" onclick="openNameTemplateModal('new')">${ico('Plus', 15)}新建空白业务模板</button>
+       <button type="button" class="btn" onclick="go('templates')">${ico('Layers3', 15)}返回业务模板</button>`
+    )}</div>`;
+  }
   const key = state.templateKey;
-  const tpl = getStudioDraft(key);
   const pub = state.templates[key];
   const dirty = isTemplateDirty(key);
   const isUnpub = pub.version === 0;
@@ -363,7 +397,6 @@ function studioPage() {
   const topHead = `<div class="designHead row between">
     <div class="row editName">
       ${iconBtn('ArrowLeft', '返回业务模板', "go('templates')")}
-      ${renderTemplateProjectPicker()}
       <h1><button type="button" onclick="openSwitchTemplateModal()">${h(tpl.name)} ${ico('ChevronDown', 16)}</button></h1>
       <span id="studioDraftBadge">${badgeHtml}</span>
       ${iconBtn('Pencil', '修改模板名称', `openNameTemplateModal('rename','${key}')`)}
@@ -490,11 +523,11 @@ function blankAmisPage(node, pageKind = 'hybrid') {
     id: uid('page'),
     name: pageKind === 'amis-form' ? node.label : `${node.label}工作台页`,
     pageKind,
-    regions: { ...CLEARED_AMIS_REGIONS },
+    regions: { body: true, header: true, toolbar: true, aside: false },
     workbench: {
-      showRibbon: false, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
-      showQueueBtn: false, showDetailBtn: false, showStepBar: false, layout: 'single',
-      showDock: false, showExceptionBtn: true, showCaptureBtn: true,
+      showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+      showQueueBtn: true, showDetailBtn: true, showStepBar: true, layout: 'single',
+      showDock: true, showExceptionBtn: true, showCaptureBtn: true,
       primaryLabel: node.actionLabel || '确认提交'
     },
     blocks: [],
@@ -532,14 +565,8 @@ function deleteDraftTemplate() {
   delete state.templates[key];
   delete state.drafts[key];
   delete state.undoMap[key];
-  const fallbackKey = Object.values(state.templates).find(t => t.version > 0)?.key;
-  for (const [modeId, tplKey] of Object.entries(state.receivingModeTemplates)) {
-    if (tplKey !== key) continue;
-    if (fallbackKey) state.receivingModeTemplates[modeId] = fallbackKey;
-    else delete state.receivingModeTemplates[modeId];
-  }
-  state.templateKey = Object.keys(state.templates)[0];
-  syncActiveWorkspaceSnapshot();
+  state.templateKey = Object.keys(state.templates)[0] || null;
+  if (state.matrixTemplateKey === key) state.matrixTemplateKey = null;
   persistState();
   go('templates');
   toast('已删除未发布模板草稿');
@@ -658,7 +685,7 @@ function renderFlowableEditor(tpl) {
         return `<div class="bNode bCard bApproval ${isSel ? 'selected' : ''} ${isConn ? 'connecting' : ''}" data-node-id="${n.id}" style="left:${n.x}px;top:${n.y}px" onpointerdown="startNodeDrag(event,'${n.id}')" onclick="clickFlowNode('${n.id}')">
           <div class="bCardTop"><span>${ico('UserRoundCheck', 13)} 简单审批</span><em>人工</em></div>
           <div class="bCardTitle">${h(n.label)}</div>
-          <div class="bCardMeta">审批人：<b>${h(n.approver || '周明远')}</b></div>
+          <div class="bCardMeta">审批人：<b>${h(n.approver || '项目默认审批人')}</b></div>
         </div>`;
       }
       if (n.type === 'oa') {
@@ -752,7 +779,7 @@ function renderCompactFlowList(tpl, sel, isBlankFlow) {
           <span class="glyph ${n.type === 'approval' ? 'orange' : cap?.tone || 'blue'} sm">${ico(n.type === 'approval' ? 'UserRoundCheck' : cap?.icon || 'Plug', 16)}</span>
           <div class="nodeCopy">
             <b>${h(n.label)}</b>
-            <small>${n.type === 'approval' ? '指定成员 · ' + h(n.approver) : n.type === 'oa' ? '外部 OA · ' + h(n.oaFlowCode) : h(cap ? cap.name : '待绑定插件能力')}</small>
+            <small>${n.type === 'approval' ? h(n.approver || '项目默认审批人') : n.type === 'oa' ? '外部 OA · ' + h(n.oaFlowCode) : h(cap ? cap.name : '待绑定插件能力')}</small>
           </div>
         </div>
         <div class="row">
@@ -818,11 +845,12 @@ function renderFlowNodeInspector(tpl, n) {
   let body = field('节点名称', `<input value="${h(n.label)}" oninput="updateFlowNode('${n.id}','label',this.value,true)">`);
 
   if (n.type === 'start') {
-    body += field('关联供货依据（可选）', `<select onchange="updateTemplateOrderKey(this.value)">
-      <option value="">不绑定固定订单（自由 / 独立作业）</option>
-      ${Object.values(ORDERS).map(o => `<option value="${o.key}" ${tpl.orderKey === o.key ? 'selected' : ''}>${h(o.name)} ${h(o.spec)} · ${o.code}</option>`).join('')}
+    body += field('沙箱试跑计量口径（可选）', `<select onchange="updateTemplateOrderKey(this.value)">
+      <option value="" ${!tpl.orderKey ? 'selected' : ''}>默认通用口径（吨 t / 2 位小数）</option>
+      <option value="vol" ${tpl.orderKey === 'vol' || tpl.orderKey === 'mix' ? 'selected' : ''}>方量换算参考（立方米 m³ / 容重 2400）</option>
+      <option value="steel" ${tpl.orderKey === 'steel' ? 'selected' : ''}>钢筋折吨参考（吨 t / 3 位小数）</option>
     </select>`) +
-    '<div class="softSmall">开始事件在建单时固定当前模板与插件版本快照。纯巡检或独立作业模板可不绑定外部订单。</div>';
+    '<div class="softSmall">业务模板按收货方式绑定，与具体物料解耦；实际收货时由订单自动带入物料单位、换算容重与容差，并锁定当前模板版本快照。</div>';
   } else if (n.type === 'task') {
     const chainsList = Object.values(tpl.chains);
     const pagesList = Object.values(tpl.pages);
@@ -887,8 +915,7 @@ function renderFlowNodeInspector(tpl, n) {
       body += '<div class="softSmall">排他网关依据上游插件能力声明的结果码决定走向，插件不会私自跳转流程。</div>';
     }
   } else if (n.type === 'approval') {
-    const members = state.members.filter(m => m.type === 'member');
-    body += field('指定审批成员', `<select onchange="updateFlowNode('${n.id}','approver',this.value)">${members.map(m => `<option value="${h(m.name)}" ${m.name === n.approver ? 'selected' : ''}>${h(m.name)}</option>`).join('')}</select>`) +
+    body += field('指定审批成员', `<select onchange="updateFlowNode('${n.id}','approver',this.value)"><option value="">项目默认审批人</option>${state.members.map(m => `<option value="${h(m.name)}" ${m.name === n.approver ? 'selected' : ''}>${h(m.name)}（${h(m.sysRole)}）</option>`).join('')}</select>`) +
       '<div class="softSmall">内置简单审批支持指定成员通过或驳回并填写意见；复杂会签请使用「外部 OA 等待」节点。</div>';
   } else if (n.type === 'oa') {
     body += field('外部 OA 流程编码', `<input value="${h(n.oaFlowCode || 'OA_SITE_EXCEPTION_V2')}" oninput="updateFlowNode('${n.id}','oaFlowCode',this.value,true)">`) +
@@ -1053,7 +1080,7 @@ function addFlowNode(kind) {
     } else if (kind === 'task') {
       Object.assign(node, { label: `现场作业节点 ${taskCount}`, capabilityId: '', chainId: '', pageId: '', actionLabel: '确认提交' });
     } else if (kind === 'approval') {
-      Object.assign(node, { label: '指定成员审批', approver: '陈璐' });
+      Object.assign(node, { label: '成员审批', approver: '' });
     } else if (kind === 'gateway') {
       const upFields = getUpstreamFormFields(tpl, null);
       if (upFields.length && (!sel?.capabilityId || sel.capabilityId === 'cap_custom_form' || sel.capabilityId === 'cap_site_check')) {
@@ -1074,7 +1101,9 @@ function addFlowNode(kind) {
     labelText = node.label;
     tpl.flow.nodes.push(node);
 
-    // Smart auto-wire from selected node
+    // Smart auto-wire from selected node (and auto-close blank flows to End event)
+    const endNode = tpl.flow.nodes.find(x => x.type === 'end');
+    const wasBlank = tpl.flow.edges.length === 0;
     if (sel && sel.type !== 'end') {
       const primaryOut = tpl.flow.edges.find(e => e.from === sel.id && (!e.conditionCode || e.conditionCode === 'PASS' || e.conditionCode === 'DEFAULT'));
       if (primaryOut && (type === 'task' || type === 'gateway')) {
@@ -1086,6 +1115,9 @@ function addFlowNode(kind) {
         let cond = sel.type === 'start' ? '' : type === 'approval' ? (sel.type === 'gateway' && sel.routeMode === 'field' ? 'FIELD_MATCH' : 'OVER_TOLERANCE') : 'PASS';
         let lbl = cond === 'FIELD_MATCH' ? formatGatewayCondition(sel) : cond;
         tpl.flow.edges.push({ id: uid('e'), from: sel.id, to: createdId, conditionCode: cond, label: lbl });
+        if (wasBlank && endNode && type === 'task') {
+          tpl.flow.edges.push({ id: uid('e'), from: createdId, to: endNode.id, conditionCode: 'PASS', label: 'PASS' });
+        }
       }
     }
     state.selectedFlowNodeId = createdId;
@@ -1100,34 +1132,53 @@ function addQuickBizNode(bizKey) {
     const sel = tpl.flow.nodes.find(n => n.id === state.selectedFlowNodeId) || tpl.flow.nodes.find(n => n.type === 'start') || tpl.flow.nodes[0];
     const pos = findNextPlacement(tpl, sel, 'task');
     const nid = uid('n'), cid = uid('chain'), pid = uid('page');
-    let chainItems = [], pageBlocks = [], pageKind = 'amis-form';
+    const wbShell = primaryLabel => ({
+      showRibbon: true, ribbonFields: ['order', 'material', 'sitePart', 'remaining'],
+      showQueueBtn: true, showDetailBtn: true, showStepBar: true,
+      layout: 'single', showDock: true, showExceptionBtn: true, showCaptureBtn: true, primaryLabel
+    });
+    let chainItems = [], pageBlocks = [], pageKind = 'hybrid';
 
     if (bizKey === 'weigh_gross' || bizKey === 'weigh_tare') {
       const stage = bizKey === 'weigh_tare' ? 'tare' : 'gross';
       chainItems = [
+        { uid: uid('ci'), type: 'node', compId: 'cmp_lpr_cap_router', enabled: true, params: { strictPlate: true } },
         { uid: uid('ci'), type: 'when', label: '稳态与抓拍并行', children: [
           { uid: uid('ci'), type: 'node', compId: 'cmp_stable_weight', enabled: true, params: { stableSeconds: 3, maxDriftKg: 20 } },
           { uid: uid('ci'), type: 'node', compId: 'cmp_dual_capture', enabled: true, params: { proofMode: '双向抓拍' } }
         ] }
       ];
+      if (stage === 'gross') {
+        chainItems.push({
+          uid: uid('ci'), type: 'if',
+          conditionCompId: 'cmp_alarm_policy', conditionParams: { alarmAction: 'project' },
+          trueCompId: 'cmp_pause_approval', trueParams: {},
+          falseCompId: 'cmp_record_only', falseParams: {}
+        });
+      }
       pageBlocks = [
-        { uid: uid('bw'), source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: stage === 'tare' ? '空车皮重读数仪' : '地磅实时读数仪', width: 'full', props: { showCurve: true, stage } },
-        { uid: uid('bw'), source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '双路监控抓拍', width: 'full', props: { showRear: true } }
+        { uid: uid('bw'), source: 'plugin', type: 'plugin:dual-camera', pluginId: 'libra-plugin-weighing', label: '双路监控抓拍', width: 'full', props: { showRear: true } },
+        { uid: uid('bw'), source: 'plugin', type: 'plugin:weigh-meter', pluginId: 'libra-plugin-weighing', label: stage === 'tare' ? '空车皮重读数仪' : '地磅实时读数仪', width: 'full', props: { showCurve: true, stage } }
       ];
-      pageKind = 'hybrid';
     } else if (bizKey === 'site_check') {
+      pageKind = 'amis-form';
       chainItems = [{ uid: uid('ci'), type: 'node', compId: 'cmp_form_validate', enabled: true, params: { requireUnloadCheck: false } }];
       pageBlocks = [
-        { uid: uid('b'), source: 'amis', type: 'radios', name: 'checkResult', label: '检查结果', options: ['合格', '不合格'], defaultValue: '合格', required: true, width: 'half' },
-        { uid: uid('b'), source: 'amis', type: 'textarea', name: 'checkNote', label: '检查说明', placeholder: '请输入现场检查记录', width: 'full' }
+        { uid: uid('b'), source: 'amis', type: 'radios', name: 'checkResult', label: '外观检查结果', options: ['合格', '不合格'], defaultValue: '合格', required: true, width: 'half' },
+        { uid: uid('b'), source: 'amis', type: 'input-number', name: 'slumpMm', label: '实测坍落度 (mm)', unit: 'mm', placeholder: '选填或按需设为必填', required: false, width: 'half' },
+        { uid: uid('b'), source: 'amis', type: 'textarea', name: 'checkNote', label: '现场检查说明', placeholder: '请输入现场检查记录', width: 'full' }
       ];
     } else if (bizKey === 'unload') {
       chainItems = [{ uid: uid('ci'), type: 'node', compId: 'cmp_form_validate', enabled: true, params: { requireUnloadCheck: true } }];
       pageBlocks = [
-        { uid: uid('b'), source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已核对物资规格与卸货部位，车辆已卸空', required: true, defaultValue: false, width: 'full' }
+        { uid: uid('b'), source: 'amis', type: 'alert', label: '现场验收提示', level: 'info', text: '进场毛重已锁定，请核对随车送货单、物料规格及施工部位，确认车厢卸空后提交。', width: 'full' },
+        { uid: uid('b'), source: 'amis', type: 'input-text', name: 'pourLocation', label: '实测使用部位', binding: '${order.sitePart}', required: true, placeholder: '输入具体轴线或楼层部位', width: 'half' },
+        { uid: uid('b'), source: 'amis', type: 'select', name: 'pumpType', label: '现场卸料方式', defaultValue: '汽车泵送', options: ['汽车泵送', '地泵泵送', '塔吊卸车', '自卸入仓'], required: true, width: 'half' },
+        { uid: uid('b'), source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已核对随车送货单、验收物料外观质量并确认车厢完全卸空', required: true, defaultValue: false, width: 'full' }
       ];
     } else if (bizKey === 'calc_qty') {
       const isSteel = tpl.orderKey === 'steel';
+      if (!tpl.orderKey) tpl.orderKey = 'vol';
       chainItems = [
         { uid: uid('ci'), type: 'node', compId: 'cmp_net_weight', enabled: true, params: {} },
         isSteel
@@ -1136,26 +1187,57 @@ function addQuickBizNode(bizKey) {
         { uid: uid('ci'), type: 'node', compId: 'cmp_tolerance_check', enabled: true, params: { tolerance: isSteel ? 1 : 2 } },
         { uid: uid('ci'), type: 'node', compId: 'cmp_snapshot_lock', enabled: true, params: { precision: isSteel ? 3 : 2 } }
       ];
-      pageBlocks = [{ uid: uid('bw'), source: 'plugin', type: 'plugin:calc-receipt', pluginId: 'libra-plugin-concrete-calc', label: '确定量计算依据卡', width: 'full', props: { showFormula: true } }];
-      pageKind = 'hybrid';
+      pageBlocks = [
+        { uid: uid('bw'), source: 'plugin', type: 'plugin:calc-receipt', pluginId: 'libra-plugin-concrete-calc', label: '确定量计算依据卡', width: 'full', props: { showFormula: true } },
+        { uid: uid('bw'), source: 'amis', type: 'textarea', name: 'qtyRemark', label: '数量认定备注（选填）', placeholder: '如有余料回退或扣量原因可在此补充留痕', required: false, width: 'full' }
+      ];
+      const end = tpl.flow.nodes.find(x => x.type === 'end');
+      if (end) end.endAction = 'lock_qty';
+    } else if (bizKey === 'mobile_count') {
+      chainItems = [
+        { uid: uid('ci'), type: 'node', compId: 'cmp_form_validate', enabled: true, params: { requireUnloadCheck: true } },
+        { uid: uid('ci'), type: 'node', compId: 'cmp_mobile_qty', enabled: true, params: {} }
+      ];
+      pageBlocks = [
+        { uid: uid('b'), source: 'amis', type: 'input-number', name: 'countedPieces', label: '实点件数', unit: '件', min: 1, step: 1, required: true, width: 'half' },
+        { uid: uid('b'), source: 'amis', type: 'input-number', name: 'unitWeightKg', label: '理论单件重', unit: 'kg', required: true, width: 'half' },
+        { uid: uid('b'), source: 'amis', type: 'alert', label: '理重折算', level: 'info', text: '${material.name} · ${chain.formulaText}', width: 'full' },
+        { uid: uid('b'), source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已现场点数核对实物规格与随车单据', required: true, defaultValue: false, width: 'full' },
+        { uid: uid('bw'), source: 'plugin', type: 'plugin:e-sign', pluginId: 'libra-plugin-site-matters', name: 'eSign', label: '现场电子手写签名板', required: true, width: 'full', props: { signerRole: '交货人 / 现场验收人' } }
+      ];
+      const end = tpl.flow.nodes.find(x => x.type === 'end');
+      if (end) end.endAction = 'lock_qty';
+    } else if (bizKey === 'mobile_direct') {
+      chainItems = [
+        { uid: uid('ci'), type: 'node', compId: 'cmp_form_validate', enabled: true, params: { requireUnloadCheck: true } },
+        { uid: uid('ci'), type: 'node', compId: 'cmp_mobile_qty', enabled: true, params: {} }
+      ];
+      pageBlocks = [
+        { uid: uid('b'), source: 'amis', type: 'alert', label: '直收提示', level: 'info', text: '请拍摄现场实物与随车单，按 ${material.unit} 填写实收数量并双签确认。', width: 'full' },
+        { uid: uid('b'), source: 'amis', type: 'input-number', name: 'directQty', label: '实收数量', binding: '${receipt.declared}', required: true, width: 'full' },
+        { uid: uid('b'), source: 'amis', type: 'textarea', name: 'photoEvidence', label: '现场影像与随车单备注', placeholder: '记录随车单编号及现场照片核对结果', width: 'full' },
+        { uid: uid('b'), source: 'amis', type: 'checkbox', name: 'unloadChecked', label: '已核对现场实物、影像与实收数量', required: true, defaultValue: false, width: 'full' },
+        { uid: uid('bw'), source: 'plugin', type: 'plugin:e-sign', pluginId: 'libra-plugin-site-matters', name: 'eSign', label: '现场电子手写签名板', required: true, width: 'full', props: { signerRole: '交货人 / 现场验收人' } }
+      ];
       const end = tpl.flow.nodes.find(x => x.type === 'end');
       if (end) end.endAction = 'lock_qty';
     } else if (bizKey === 'gate_pass') {
       chainItems = [{ uid: uid('ci'), type: 'node', compId: 'cmp_gate_pass_issue', enabled: true, params: { passType: '独立过磅放行', validHours: 4 } }];
       pageBlocks = [
-        { uid: uid('bw'), source: 'plugin', type: 'plugin:e-sign', pluginId: 'libra-plugin-site-matters', label: '现场电子手写签名板', width: 'full', props: { signerRole: '司机 / 现场核验人' } },
+        { uid: uid('bw'), source: 'plugin', type: 'plugin:e-sign', pluginId: 'libra-plugin-site-matters', name: 'eSign', label: '现场电子手写签名板', width: 'full', props: { signerRole: '司机 / 现场核验人' } },
         { uid: uid('bw'), source: 'plugin', type: 'plugin:gate-pass', pluginId: 'libra-plugin-site-matters', label: '出门条放行许可卡', width: 'full', props: { showQr: true } }
       ];
-      pageKind = 'hybrid';
       const end = tpl.flow.nodes.find(x => x.type === 'end');
       if (end) end.endAction = 'issue_gate_pass';
     }
 
     tpl.chains[cid] = { id: cid, name: `${def.label}组件链`, items: chainItems };
-    tpl.pages[pid] = { id: pid, name: `${def.label}页面`, pageKind, blocks: pageBlocks };
+    tpl.pages[pid] = { id: pid, name: `${def.label}工作台页`, pageKind, workbench: wbShell(def.actionLabel), blocks: pageBlocks };
     const node = { id: nid, type: 'task', label: def.label, x: pos.x, y: pos.y, capabilityId: def.capId, chainId: cid, pageId: pid, actionLabel: def.actionLabel };
     tpl.flow.nodes.push(node);
 
+    const endNode = tpl.flow.nodes.find(x => x.type === 'end');
+    const wasBlank = tpl.flow.edges.length === 0;
     if (sel && sel.type !== 'end') {
       const primaryOut = tpl.flow.edges.find(e => e.from === sel.id && (!e.conditionCode || e.conditionCode === 'PASS' || e.conditionCode === 'DEFAULT'));
       if (primaryOut) {
@@ -1165,6 +1247,9 @@ function addQuickBizNode(bizKey) {
       } else {
         const cond = sel.type === 'start' ? '' : 'PASS';
         tpl.flow.edges.push({ id: uid('e'), from: sel.id, to: nid, conditionCode: cond, label: cond });
+        if (wasBlank && endNode) {
+          tpl.flow.edges.push({ id: uid('e'), from: nid, to: endNode.id, conditionCode: 'PASS', label: 'PASS' });
+        }
       }
     }
     state.selectedFlowNodeId = nid;
@@ -1446,7 +1531,8 @@ function renderLiteFlowEditor(tpl) {
       const condDef = getCompDef(it.conditionCompId);
       const tDef = getCompDef(it.trueCompId);
       const fDef = getCompDef(it.falseCompId);
-      const actLabel = it.conditionParams?.alarmAction === 'record' ? '当前策略：仅留证放行' : '当前策略：暂停并走审批';
+      const actLabel = it.conditionParams?.alarmAction === 'project' ? '沿用收货项目策略' :
+        it.conditionParams?.alarmAction === 'record' ? '当前策略：仅留证放行' : '当前策略：暂停并走审批';
       return `<div class="lfBlock ifBlock ${state.selectedChainItemUid === it.uid ? 'selected' : ''}" onclick="selectChainItem('${it.uid}')">
         <div class="row between lfBlockHead"><div class="row"><span class="lfBadge if">IF 条件路由</span><b>${h(condDef?.name || it.conditionCompId)}</b>${tag(actLabel, 'orange')}</div>${moveBtns}</div>
         <div class="ifBranches">
@@ -1476,7 +1562,7 @@ function renderLiteFlowEditor(tpl) {
       <div class="libHead row between"><h3>组件库</h3><button type="button" class="btn link" onclick="go('plugins')">插件中心</button></div>
       <label class="search libSearch">${ico('Search', 14)}<input value="${h(state.chainPaletteQuery)}" placeholder="搜索组件" oninput="state.chainPaletteQuery=this.value;render()"></label>
       <div class="libScroll">
-        ${savedOpsHtml ? `<div class="compGroup"><div class="compGroupHead row between"><span>我的组件（本项目复用）</span><em class="off">${state.customOps.length}</em></div>${savedOpsHtml}</div>` : ''}
+        ${savedOpsHtml ? `<div class="compGroup"><div class="compGroupHead row between"><span>我的组件（公司内复用）</span><em class="off">${state.customOps.length}</em></div>${savedOpsHtml}</div>` : ''}
         ${compGroupsHtml}
       </div>
     </aside>
@@ -1515,6 +1601,11 @@ function renderLiteFlowEditor(tpl) {
                 <label>毛重(kg)<input type="number" value="${sim.gross ?? order.gross}" oninput="state.lfSim.gross=Number(this.value)"></label>
                 <label>皮重(kg)<input type="number" value="${sim.tare ?? order.tare}" oninput="state.lfSim.tare=Number(this.value)"></label>
                 <label>送货量(${order.unit})<input type="number" step="any" value="${sim.ship ?? order.qty}" oninput="state.lfSim.ship=Number(this.value)"></label>
+                <label>LPR 态<select style="height:28px;border:1px solid #C6CFD9;border-radius:4px;padding:0 5px;font-size:12px;background:var(--white)" onchange="state.lfSim.lprState=this.value">
+                  <option value="ONLINE" ${(sim.lprState || 'ONLINE') === 'ONLINE' ? 'selected' : ''}>ONLINE</option>
+                  <option value="UNCONFIGURED" ${sim.lprState === 'UNCONFIGURED' ? 'selected' : ''}>UNCONFIGURED</option>
+                  <option value="OFFLINE" ${sim.lprState === 'OFFLINE' ? 'selected' : ''}>OFFLINE</option>
+                </select></label>
                 <label class="simCheck"><input type="checkbox" ${sim.deviceAlarm ? 'checked' : ''} onchange="state.lfSim.deviceAlarm=this.checked">模拟设备告警</label>
                 <label class="simCheck"><input type="checkbox" ${sim.plateMatch === false ? 'checked' : ''} onchange="state.lfSim.plateMatch=!this.checked">车牌不符</label>
               </div>
@@ -1644,7 +1735,7 @@ function saveCurrentOpToLibrary(itemUid) {
   state.customOps.unshift({ id: uid('cop'), name, compId: found.item.compId, params: clone(found.item.params || {}) });
   persistState();
   render();
-  toast(`已保存「${name}」到我的组件，可在本项目内复用`);
+  toast(`已保存「${name}」到我的组件，可在公司内复用`);
 }
 function addChainWhenBlock() {
   mutateDraft(tpl => {
@@ -1717,14 +1808,18 @@ function runLiteFlowSandbox() {
   const tpl = getStudioDraft();
   const chain = tpl.chains[state.selectedChainId];
   const order = getOrderOrDefault(tpl.orderKey);
+  const lprState = state.lfSim.lprState || 'ONLINE';
   const res = executeLiteFlowChain(chain, {
     orderKey: tpl.orderKey,
     gross: state.lfSim.gross ?? order.gross,
     tare: state.lfSim.tare ?? order.tare,
     ship: state.lfSim.ship ?? order.qty,
+    plate: '模拟车牌',
+    captures: 1,
+    capabilities: { SCALE: 'ONLINE', LPR: lprState, CAMERA: 'ONLINE', cameraChannels: 2, BARRIER: 'ONLINE' },
     plateMatch: state.lfSim.plateMatch,
     deviceAlarm: state.lfSim.deviceAlarm,
-    formValues: { unloadChecked: true, slumpMm: 175, damagePct: 1.5 }
+    formValues: { unloadChecked: true, slumpMm: 175, damagePct: 1.5, manualPlate: '模拟车牌', directQty: order.qty }
   });
   state.lfSimResult = { chainId: chain.id, result: res };
   render();
@@ -1735,6 +1830,7 @@ function runLiteFlowSandbox() {
 // 5. VALIDATION, INTERACTIVE TRIAL RUN & VERSION PUBLISH
 // =========================================================================
 function validateTemplateForPublish(tpl) {
+  if (!tpl) return { ok: false, msg: '请先新建或选择业务模板。' };
   const bizNodes = tpl.flow.nodes.filter(n => n.type !== 'start' && n.type !== 'end');
   if (!bizNodes.length) {
     return { ok: false, msg: '流程画布尚无业务节点，请先添加至少一个作业或审批节点。' };
@@ -1807,7 +1903,7 @@ function openTemplatePreview() {
   const pub = state.templates[state.templateKey];
   const cta = isTemplateDirty()
     ? confirmBtn(pub.version === 0 ? '发布首版 V1' : `发布新版本 V${pub.version + 1}`, 'openPublishModal()', 'Send')
-    : confirmBtn(templateNeedsVehicle(tpl) ? '新建收发单' : '发起作业', `openNewJobModal('${tpl.key}')`, 'Play');
+    : publishedTemplateAction(tpl, getActiveProject());
 
   modal('预览试跑 · ' + h(tpl.name), `
     ${weighInputsHtml}
@@ -1853,7 +1949,7 @@ function updateTrialModal() {
     if (visited.has(cur.id)) break;
     visited.add(cur.id);
     if (cur.type === 'approval') {
-      route.push({ label: `${cur.label} (${cur.approver}审批)`, warn: true });
+      route.push({ label: `${cur.label} (${cur.approver || '项目默认审批人'}审批)`, warn: true });
       cur = findNextFlowTarget(tpl.flow, cur.id, 'APPROVED', fv).target;
       continue;
     }
@@ -1915,6 +2011,45 @@ function collectUsedPluginPins(tpl) {
   return pins;
 }
 
+function publishedTemplateAction(tpl, project) {
+  if (!state.projects.length) {
+    return confirmBtn('前往新建项目并选用此模板', `openProjectWithTemplate('${tpl.key}')`, 'HardHat');
+  }
+  if (project && getReceivingModesForTemplate(tpl.key, project.id).length) {
+    return confirmBtn(`前往物料员端验证 V${tpl.version}`, `openNewJobModal('${tpl.key}', '${project.id}')`, 'Play');
+  }
+  const target = project || getActiveProject();
+  return confirmBtn('前往项目选用配置', `closeLayer();setAdminTab('templates','${target.id}')`, 'Layers3');
+}
+
+function renderPublishTarget(tpl, project) {
+  const preflight = evaluateTemplateGatewayMatrix(tpl, project?.id ?? null).map(row => `
+    <div class="gwPreflightRow" data-matrix-gateway="${h(row.gatewayId)}" data-status="${row.status}">
+      <strong>${h(row.name)}</strong>${gatewayCompatibilitySummary(row)}
+    </div>`).join('');
+  const modes = RECEIVING_MODES.filter(mode => templateMatchesMode(tpl, mode));
+  const picker = project ? `<div class="publishModes">
+    <h4>同步选用收货方式（可选）</h4>
+    <div class="grantPickGrid">
+      ${modes.map(mode => {
+        const current = getTemplateForReceivingMode(mode.id, project.id);
+        const bound = current?.key === tpl.key;
+        const suffix = bound ? '（已选用）' : current ? `（替换 ${h(current.name)}）` : '';
+        return `<label class="grantPickOpt"><input type="checkbox" name="pubBindModes" value="${mode.id}" ${bound ? 'checked disabled' : ''}><span>${h(mode.label)}${suffix}</span></label>`;
+      }).join('')}
+    </div>
+  </div>` : '';
+  return `<section class="gwPreflight" data-section="publish-gateway-preflight">
+      <h4>发布前网关适配预检</h4>
+      ${preflight}
+    </section>
+    ${picker}`;
+}
+
+function updatePublishTarget(projectId) {
+  $('pubTarget').innerHTML = renderPublishTarget(getStudioDraft(), getProject(projectId));
+}
+
 function openPublishModal() {
   const key = state.templateKey;
   const tpl = getStudioDraft(key);
@@ -1929,30 +2064,44 @@ function openPublishModal() {
     return `${p ? p.name : pid} v${ver}${p?.official === false ? ' (非官方)' : ''}`;
   }).join('、') || '无外部插件依赖';
 
-  const activePrj = typeof getActiveProject === 'function' ? getActiveProject() : SITE;
-  const preflight = evaluateTemplateGatewayMatrix(tpl, state.currentProjectId).map(row => `
-    <div class="gwPreflightRow" data-matrix-gateway="${h(row.gatewayId)}" data-status="${row.status}">
-      <strong>${h(row.name)}</strong>${gatewayCompatibilitySummary(row)}
-    </div>`).join('');
+  const project = getActiveProject();
+  const projectPicker = project ? field('目标项目（可选）', `<select id="pubProjectId" onchange="updatePublishTarget(this.value)">
+      <option value="">仅发布到公司级业务模板库</option>
+      ${renderProjectOptions(project.id)}
+    </select>`) : '';
   modal(`发布业务模板 · ${h(tpl.name)} V${nextV}`, `
-    ${pair('发布项目', h(activePrj.name) + (activePrj.code ? ` (${h(activePrj.code)})` : ''))}
-    ${pair('版本变化', pub.version === 0 ? '首版 V1（发布后即可发起作业）' : `V${pub.version} → V${nextV}（旧版保留用于历史复算）`)}
-    ${pair('模板组成', `${tpl.flow.nodes.length} 节点 · ${Object.keys(tpl.chains).length} 组件链 · ${Object.keys(tpl.pages).length} 页面`)}
-    ${pair('锁定插件版本', pinText)}
-    <section class="gwPreflight" data-section="publish-gateway-preflight">
-      <h4>发布前网关适配预检</h4>
-      ${preflight}
-    </section>
+    <p class="publishOwnership">模板归属：公司级业务模板库（发布后可供全部项目选用）</p>
+    ${pair('版本变化', pub.version === 0 ? '首版 V1' : `V${pub.version} → V${nextV}`)}
+    ${pair('模板组成', templateComposition(tpl))}
+    ${pair('锁定插件版本', h(pinText))}
+    ${projectPicker}
+    <div id="pubTarget">${renderPublishTarget(tpl, project)}</div>
     ${field('版本发布说明', `<input id="pubNote" value="${pub.version === 0 ? '首版发布' : '更新流程与规则参数'}">`)}
-    <p class="hint">发布后仅新建单据使用 V${nextV}，已在途单据与历史单据继续沿用建单时锁定的旧版本快照。</p>`,
+    <p class="hint">预检结果仅说明现场适配性。所有已选用此模板的项目将在新收货单中使用 V${nextV}，在途单据与历史单据保留原版本。</p>
+    <div id="pubError" class="problem" role="alert"></div>`,
     cancel() + confirmBtn(`确认发布 V${nextV}`, 'publishTemplateNow()', 'Send'));
 }
 
 function publishTemplateNow() {
   const key = state.templateKey;
   const note = ($('pubNote')?.value || '').trim() || '常规发布';
-  const tpl = clone(getStudioDraft(key));
+  const project = getProject($('pubProjectId')?.value);
+  const draft = getStudioDraft(key);
+  const check = validateTemplateForPublish(draft);
+  if (!check.ok) return toast(check.msg);
+  const tpl = clone(draft);
   const pub = state.templates[key];
+  const usedBy = getTemplateUsingProjects(key);
+  if (usedBy.some(p => getReceivingModesForTemplate(key, p.id).some(mode => !templateMatchesMode(tpl, mode)))) {
+    const message = '新版本与已选用的收货方式不兼容。请复制为新模板，或先解除原项目绑定。';
+    if (!$('pubError')) return toast(message);
+    $('pubError').textContent = message;
+    $('pubError').scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  const { requiredCaps, optionalCaps } = getTemplateHardwareReqs(tpl);
+  tpl.requiredCaps = requiredCaps;
+  tpl.optionalCaps = optionalCaps;
   tpl.version = pub.version + 1;
   tpl.publishedAt = `${DAY} ${clockNow().slice(0, 5)}`;
   tpl.pluginPins = collectUsedPluginPins(tpl);
@@ -1960,16 +2109,25 @@ function publishTemplateNow() {
   state.templates[key] = tpl;
   delete state.drafts[key];
   state.undoMap[key] = { undo: [], redo: [] };
+  if (project) {
+    for (const input of $('pubTarget').querySelectorAll('input[name="pubBindModes"]:checked:not(:disabled)')) {
+      const mode = RECEIVING_MODES.find(m => m.id === input.value);
+      if (templateMatchesMode(tpl, mode)) project.receivingModeTemplates[mode.id] = key;
+    }
+  }
+  state.matrixTemplateKey = key;
   persistState();
   render();
-  const actionText = templateNeedsVehicle(tpl) ? `新建收发单验证 V${tpl.version}` : `发起作业验证 V${tpl.version}`;
+  const boundLabels = project && getReceivingModesForTemplate(key, project.id).map(m => m.label).join('、');
+  const message = boundLabels ? `「${h(project.name)}」已选用此模板，适用于${h(boundLabels)}。`
+    : '此模板已加入公司级业务模板库。各项目可按收货方式选用。';
   modal('发布成功', `
     <div class="publishedBox">
       <div class="pubCheck">${ico('CircleCheckBig', 40)}</div>
       <h3>${h(tpl.name)} V${tpl.version} 已发布</h3>
-      <p class="sub">现在新建单据即可在工作台实时运行你刚刚编排的流程、组件链与表单页面。</p>
+      <p class="sub">${message}</p>
     </div>`,
-    btn('留在工作室', 'closeLayer()') + confirmBtn(actionText, `openNewJobModal('${key}')`, 'Play'));
+    btn('留在工作室', 'closeLayer()') + publishedTemplateAction(tpl, project));
 }
 
 function openLegacyMap() {

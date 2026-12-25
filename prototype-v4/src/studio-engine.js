@@ -62,22 +62,81 @@ function getWidgetDef(widgetId) {
 }
 
 function getOrderOrDefault(orderKey) {
-  if (orderKey && ORDERS[orderKey]) return ORDERS[orderKey];
+  const liveOrder = typeof state !== 'undefined' && state?.orders?.find(o => o.id === orderKey);
+  if (liveOrder) {
+    const mat = typeof getMaterial === 'function' ? getMaterial(liveOrder.materialId) : null;
+    const sup = typeof getSupplier === 'function' ? getSupplier(liveOrder.supplierId) : null;
+    return {
+      key: liveOrder.id,
+      name: mat?.name || '已关联物料',
+      spec: mat?.spec || '—',
+      vendor: sup?.name || '已关联供应商',
+      unit: mat?.unit || 't',
+      price: (typeof getContract === 'function' ? getContract(liveOrder.contractId)?.unitPrice : 0) || 0,
+      note: liveOrder.sitePart || '现场指定部位',
+      code: liveOrder.id,
+      sourceSys: '项目要货订单',
+      planned: liveOrder.plannedQty || 0,
+      base: liveOrder.receivedQty || 0,
+      qty: Math.min(liveOrder.plannedQty || 10, 10),
+      gross: 36000,
+      tare: 16800,
+      precision: mat?.precision ?? 2
+    };
+  }
+  if (orderKey === 'vol' || orderKey === 'mix') {
+    return {
+      key: orderKey,
+      name: '按方量换算参考物料',
+      spec: '容重 2400 kg/m³',
+      vendor: '待绑定供应商',
+      unit: 'm³',
+      price: 400,
+      note: '待指定施工部位',
+      code: '未关联订单',
+      sourceSys: '沙箱模拟口径',
+      planned: 0,
+      base: 0,
+      qty: 8,
+      gross: 36000,
+      tare: 16800,
+      precision: 2
+    };
+  }
+  if (orderKey === 'steel') {
+    return {
+      key: orderKey,
+      name: '按吨位折算参考物料',
+      spec: '折吨 1000 kg/t',
+      vendor: '待绑定供应商',
+      unit: 't',
+      price: 3500,
+      note: '待指定施工部位',
+      code: '未关联订单',
+      sourceSys: '沙箱模拟口径',
+      planned: 0,
+      base: 0,
+      qty: 20,
+      gross: 35000,
+      tare: 15000,
+      precision: 3
+    };
+  }
   return {
     key: null,
-    name: '独立作业物资',
+    name: '待关联物料',
     spec: '按模板字段记录',
-    vendor: '无外部采购订单',
+    vendor: '待关联供应商',
     unit: 't',
     price: 0,
-    note: '现场自定义作业',
-    code: '无供货依据',
-    sourceSys: '独立作业模板',
+    note: '待指定施工部位',
+    code: '未关联订单',
+    sourceSys: '现场作业模板',
     planned: 0,
     base: 0,
-    qty: 15.3,
-    gross: 28500,
-    tare: 13200,
+    qty: 15,
+    gross: 30000,
+    tare: 15000,
     precision: 2
   };
 }
@@ -90,7 +149,6 @@ const QTY_COMPS = new Set(['cmp_net_weight', 'cmp_density_calc', 'cmp_rebar_ton_
 function templateNeedsVehicle(tpl) {
   if (!tpl) return false;
   if (tpl.requiredCaps?.length === 0) return false;
-  if (tpl.orderKey && ORDERS[tpl.orderKey]) return true;
   if ((tpl.flow?.nodes || []).some(n => VEHICLE_CAPS.has(n.capabilityId))) return true;
   for (const pg of Object.values(tpl.pages || {})) {
     if (allAmisBlocks(pg, true).some(b => ['plugin:weigh-meter', 'plugin:quota-bar', 'plugin:calc-receipt', 'plugin:gate-pass'].includes(b.type))) {
@@ -337,7 +395,8 @@ function compileFlowableXml(tpl) {
     } else if (n.type === 'gateway') {
       lines.push(`    <exclusiveGateway id="${esc(n.id)}" name="${esc(n.label)}" />`);
     } else if (n.type === 'approval') {
-      lines.push(`    <userTask id="${esc(n.id)}" name="${esc(n.label)}" flowable:assignee="${esc(n.approver || '周明远')}">`);
+      const assignee = n.approver || '${projectApprover}';
+      lines.push(`    <userTask id="${esc(n.id)}" name="${esc(n.label)}" flowable:assignee="${esc(assignee)}">`);
       lines.push(`      <documentation>内置简单审批节点（指定成员通过或驳回）</documentation>`);
       lines.push(`    </userTask>`);
     } else if (n.type === 'oa') {
@@ -406,16 +465,17 @@ function compileLiteFlowEL(chain) {
 
 function getTemplatePolicySummary(tpl) {
   const order = getOrderOrDefault(tpl?.orderKey);
+  const activePrj = typeof getActiveProject === 'function' ? getActiveProject() : null;
   const out = {
-    density: tpl?.orderKey === 'mix' ? 2400 : 1000,
-    tolerance: tpl?.key === 'steel' ? 1 : 2,
+    density: (tpl?.orderKey === 'vol' || tpl?.orderKey === 'mix') ? 2400 : 1000,
+    tolerance: tpl?.orderKey === 'steel' ? 1 : 2,
     proofMode: '双向抓拍',
-    alarmAction: (typeof getActiveProject === 'function' ? getActiveProject().alarmPolicy : SITE.alarmPolicy),
+    alarmAction: activePrj?.alarmPolicy || 'review',
     stableSeconds: 3,
     precision: order.precision ?? 2,
     validHours: 4,
     passType: '现场放行出门条',
-    approver: tpl?.flow?.nodes?.find(n => n.type === 'approval')?.approver || '周明远'
+    approver: tpl?.flow?.nodes?.find(n => n.type === 'approval')?.approver || (typeof getDefaultApprover === 'function' ? getDefaultApprover() : '系统管理员')
   };
   for (const ch of Object.values(tpl?.chains || {})) {
     for (const it of ch.items || []) {
@@ -439,7 +499,7 @@ function getTemplatePolicySummary(tpl) {
           if (c.compId === 'cmp_stable_weight' && p.stableSeconds) out.stableSeconds = Number(p.stableSeconds);
         }
       } else if (it.type === 'if' && it.conditionCompId === 'cmp_alarm_policy' && it.conditionParams?.alarmAction) {
-        out.alarmAction = it.conditionParams.alarmAction;
+        if (it.conditionParams.alarmAction !== 'project') out.alarmAction = it.conditionParams.alarmAction;
       }
     }
   }
@@ -723,7 +783,8 @@ function executeLiteFlowChain(chain, ctx = {}) {
         }
       } else if (it.type === 'if') {
         const hasAlarm = Boolean(ctx.deviceAlarm || ctx._alarmSignal);
-        const policy = it.conditionParams?.alarmAction || 'review';
+        const action = it.conditionParams?.alarmAction;
+        const policy = action === 'project' ? (ctx.alarmPolicy || 'review') : (action || 'review');
         const condDef = getCompDef(it.conditionCompId);
         const takeTrue = hasAlarm && policy === 'review';
         trace.push({
@@ -1091,7 +1152,7 @@ function renderPluginWidgetHtml(block, ctx) {
   const ord = ctx.liveOrder || null;
   const mat = ctx.liveMaterial || null;
   const ctr = ctx.liveContract || null;
-  const prj = ctx.liveProject || (typeof getActiveProject === 'function' ? getActiveProject() : SITE);
+  const prj = ctx.liveProject || (typeof getActiveProject === 'function' ? getActiveProject() : null) || { shortName: '未选择项目', station: '未配置磅房', stationShort: '未配置磅房', scaleIdleKg: 0 };
   const camKey = mat ? mat.camKey : (ctx.orderKey === 'steel' ? 'steel' : 'concrete');
   const gateway = ctx.gateway || ctx.amisRuntime?.gateway;
   const caps = gateway?.capabilities || getGatewayCapabilities();
@@ -1198,9 +1259,6 @@ function renderPluginWidgetHtml(block, ctx) {
         <div class="progTrack" style="height:8px;margin-top:8px"><div class="progFill" style="width:${pct.toFixed(1)}%"></div></div>
       </div>`;
     }
-    if (!ctx.orderKey || !ORDERS[ctx.orderKey]) {
-      return `<div class="widgetBox soft">${badgeHtml}<div class="subSmall">当前模板未绑定外部采购订单，运行时不占用收货额度。</div></div>`;
-    }
     return `<div class="widgetBox soft">${badgeHtml}${renderQuotaBlock(ctx.orderKey)}</div>`;
   }
 
@@ -1299,7 +1357,7 @@ function renderPluginWidgetHtml(block, ctx) {
     return `<div class="widgetBox gatePassCard">${badgeHtml}
       <div class="row between"><div><div class="gpCode">${code}</div><div class="sub">${h(pol.passType)} · 有效期 ${pol.validHours} 小时</div></div>
       ${tag(j?.gatePassIssued ? '已核发待核销' : '待签发', j?.gatePassIssued ? 'green' : 'blue', true)}</div>
-      <div class="gpMeta">${pair('放行范围', mat ? `${h(mat.name)} ${h(mat.spec)}` : `${order.name} ${order.spec}`)}${pair('车牌号', rec ? h(rec.plate) : (j?.plate ? h(j.plate) : '浙A·8T219'))}${pair('许可说明', '出门条为独立门岗放行凭证，须由门岗核销放行')}</div></div>`;
+      <div class="gpMeta">${pair('放行范围', mat ? `${h(mat.name)} ${h(mat.spec)}` : `${order.name} ${order.spec}`)}${pair('车牌号', rec ? h(rec.plate) : (j?.plate ? h(j.plate) : '待登记车牌'))}${pair('许可说明', '出门条为独立门岗放行凭证，须由门岗核销放行')}</div></div>`;
   }
   if (block.type === 'plugin:slump-ai-cam') {
     const val = ctx.formValues?.slumpMm ?? 175;
@@ -2166,13 +2224,13 @@ function renderWorkbenchActions(keys, ctx) {
 function renderWorkbenchPart(part, ctx) {
   const { wb, tpl, liveProject: prj, liveOrder: ord, liveReceipt: rec, liveMaterial: mat, cars, steps, step } = ctx;
   if (part === 'ribbon') {
-    const sample = getOrderOrDefault(tpl.orderKey);
+    const sample = getOrderOrDefault(tpl?.orderKey);
     const data = {
-      project: prj.shortName, order: ord?.id || sample.id || 'ORD-2612-018',
-      material: mat?.name || `${sample.name} ${sample.spec}`, sitePart: ord?.sitePart || sample.note,
-      remaining: mat ? `${fmt(getOrderRemaining(ord), mat.precision)} / ${fmt(ord.plannedQty, mat.precision)} ${mat.unit}` : `56.00 / 80.00 ${sample.unit}`
+      project: prj?.shortName || '未选择项目', order: ord?.id || sample.code || '待关联订单',
+      material: mat?.name || sample.name || '待关联物料', sitePart: ord?.sitePart || sample.note || '待指定部位',
+      remaining: mat && ord ? `${fmt(getOrderRemaining(ord), mat.precision)} / ${fmt(ord.plannedQty, mat.precision)} ${mat.unit}` : '建单后实时核算'
     };
-    return `<div class="wbOrderSpecs"><span class="plateTag">${h(rec?.plate || cars[0]?.plate || '浙A·6K327')}</span>
+    return `<div class="wbOrderSpecs"><span class="plateTag">${h(rec?.plate || cars[0]?.plate || '待登记车牌')}</span>
       ${wb.ribbonFields.filter(k => Object.hasOwn(data, k)).map(k => `<div class="wbOrderSpecItem">
         <span>${RIBBON_FIELD_OPTIONS[k]}</span><strong>${h(data[k])}</strong></div>`).join('')}</div>`;
   }
@@ -2222,7 +2280,7 @@ function renderAmisWorkbench(pg, context) {
     return renderEmptyAmisPage(pg, tpl, design, !previewOnly && canEdit);
   }
   const steps = getWorkbenchSteps(tpl);
-  const ctx = { ...context, page: pg, wb, steps, cars: getActiveReceipts(liveProject.id),
+  const ctx = { ...context, page: pg, wb, steps, cars: liveProject ? getActiveReceipts(liveProject.id) : [],
     step: liveReceipt?.step ?? Math.max(0, steps.findIndex(n => n.pageId === pg.id)) };
   // Use the same preview vehicle in the ribbon, plugin cameras and expression picker.
   // The selected draft node and preview form remain independent of its live workflow.

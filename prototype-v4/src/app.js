@@ -5,15 +5,17 @@ function render() {
   if (!root) return;
   const previousPage = root.querySelector('.wbLivePage')?.dataset.pageKey;
   const scroll = new Map([...root.querySelectorAll('[data-ae-scroll]')].map(el => [el.dataset.aeScroll, el.scrollTop]));
-  if (state.screen === 'login') root.innerHTML = renderLogin();
+  if (state.screen === 'setup') root.innerHTML = renderSetup();
+  else if (state.screen === 'login') root.innerHTML = renderLogin();
   else if (state.screen === 'clerk') root.innerHTML = renderClerk();
   else root.innerHTML = renderAdmin();
   root.querySelectorAll('[data-ae-scroll]').forEach(el => { el.scrollTop = scroll.get(el.dataset.aeScroll) || 0; });
   const currentPage = root.querySelector('.wbLivePage')?.dataset.pageKey;
   if (currentPage && currentPage !== previousPage) {
     const receipt = getReceiptById(state.activeReceiptId);
-    const tpl = getReceiptTemplate(receipt);
-    notifyAmisEvent(tpl.pages[getWorkbenchSteps(tpl)[receipt.step]?.pageId], 'init');
+    const tpl = receipt && getReceiptTemplate(receipt);
+    const pg = tpl?.pages?.[getWorkbenchSteps(tpl)[receipt.step]?.pageId];
+    if (pg) notifyAmisEvent(pg, 'init');
   }
 }
 
@@ -44,6 +46,7 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
   render();
+  if (state.screen === 'setup') $('setupCompanyName')?.focus({ preventScroll: true });
   setInterval(() => {
     const t = clockNow();
     document.querySelectorAll('.liveClock, .clock').forEach(el => { el.textContent = t; });

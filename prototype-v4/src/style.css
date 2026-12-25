@@ -190,6 +190,48 @@ svg.ico { flex: none; vertical-align: middle; }
   display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted);
 }
 
+/* First-Boot Setup Wizard & Password Reveal Control */
+.setupCard { max-width: 500px; }
+.setupStepper {
+  list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  padding-bottom: 18px; margin-bottom: 20px; border-bottom: 1px solid var(--ruleSoft);
+}
+.setupStepper li {
+  display: flex; align-items: center; gap: 9px; padding: 8px 11px; border-radius: 4px;
+  border: 1px solid var(--ruleSoft); background: var(--paper); color: var(--muted);
+  font-size: 13px; font-weight: 500;
+}
+.setupStepper li b {
+  width: 22px; height: 22px; border-radius: 4px; flex: none; display: grid; place-items: center;
+  font-family: var(--fontNum); font-size: 12px; background: #E3E9F0; color: var(--muted);
+}
+.setupStepper li.now { border-color: var(--cobaltLine); background: var(--cobaltTint); color: var(--cobalt); font-weight: 600; }
+.setupStepper li.now b { background: var(--cobalt); color: var(--white); }
+.setupStepper li.done { border-color: var(--sageLine); background: var(--sageTint); color: var(--sage); }
+.setupStepper li.done b { background: var(--sage); color: var(--white); }
+.setupSummaryBar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 13px; margin-bottom: 16px; border-radius: 4px;
+  border: 1px solid var(--ruleSoft); background: var(--paper);
+}
+.setupSummaryBar span { display: block; font-size: 11.5px; color: var(--muted); }
+.setupSummaryBar strong { font-size: 14px; color: var(--ink); }
+.setupActions { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.pwdWrap { position: relative; display: flex; align-items: center; }
+.pwdWrap input { width: 100%; padding-right: 54px; }
+.pwdToggle {
+  position: absolute; right: 6px; height: 29px; padding: 0 9px; border-radius: 3px;
+  font-size: 12px; font-weight: 500; color: var(--inkSub);
+}
+.pwdToggle:hover { background: var(--cobaltTint); color: var(--cobalt); }
+.fieldErr { font-size: 12.5px; color: var(--rust); font-weight: 500; min-height: 18px; margin-top: 2px; }
+.setupDoneBanner {
+  display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; margin-bottom: 18px;
+  border-radius: 4px; border: 1px solid var(--sageLine); background: var(--sageTint);
+  color: var(--sage); font-size: 13px; line-height: 1.5;
+}
+.setupDoneBanner svg { flex: none; margin-top: 2px; }
+
 /* ==========================================================================
    2. Shared Navigation
    ========================================================================== */
@@ -543,7 +585,76 @@ svg.ico { flex: none; vertical-align: middle; }
   position: sticky; top: 0; z-index: 15;
 }
 .adminTop strong { font-size: 15px; }
+.companyPill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 4px;
+  border: 1px solid var(--ruleSoft); background: var(--paper); color: var(--inkSub);
+  font-size: 12.5px; font-weight: 500;
+}
+.companyPill:hover { border-color: var(--cobaltLine); background: var(--cobaltTint); color: var(--cobalt); }
+.companyPill .setupDot {
+  font-style: normal; font-size: 11px; padding: 0 5px; border-radius: 3px;
+  background: var(--brassTint); color: var(--brass); font-weight: 600;
+}
 .adminContent { padding: 26px 28px 60px; max-width: 1320px; width: 100%; }
+
+/* Day-0 First-Boot Onboarding Checklist & Empty Ledger States */
+.day0Guide {
+  background: var(--white); border: 1px solid var(--rule); border-top: 3px solid var(--cobalt);
+  border-radius: 4px; padding: 18px 20px; margin-bottom: 20px;
+}
+.day0Head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.day0TitleRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.day0TitleRow strong { font-size: 15px; color: var(--ink); }
+.day0Head p { font-size: 13px; color: var(--muted); margin-top: 5px; }
+.day0Steps {
+  list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px;
+}
+.day0Step {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border: 1px solid var(--ruleSoft); border-radius: 4px; background: var(--paper);
+}
+.day0Step.done { border-color: var(--sageLine); background: var(--sageTint); }
+.day0StepIdx {
+  width: 22px; height: 22px; border-radius: 4px; flex: none; display: grid; place-items: center;
+  font-family: var(--fontNum); font-size: 12px; font-weight: 700;
+  background: #E4EAF1; color: var(--inkSub);
+}
+.day0Step.done .day0StepIdx { background: var(--sage); color: var(--white); }
+.day0StepBody { flex: 1; min-width: 0; }
+.day0StepBody b { display: block; font-size: 13px; color: var(--ink); font-weight: 600; }
+.day0StepBody span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.day0InlineHint {
+  margin-top: 14px; padding: 11px 14px; border-radius: 4px;
+  border: 1px solid var(--cobaltLine); background: var(--cobaltTint); color: var(--cobalt);
+  display: flex; align-items: center; gap: 9px; font-size: 13px;
+}
+.day0InlineHint code {
+  font-family: var(--fontMono); font-size: 12px; padding: 1px 5px; border-radius: 3px;
+  background: rgba(255, 255, 255, 0.75); color: var(--cobalt);
+}
+
+.ledgerEmpty {
+  background: var(--white); border: 1px dashed #BFCAD6; border-radius: 4px;
+  padding: 44px 24px; text-align: center; display: flex; flex-direction: column;
+  align-items: center; gap: 8px;
+}
+.ledgerEmptyIcon {
+  width: 52px; height: 52px; border-radius: 6px; display: grid; place-items: center;
+  background: var(--cobaltTint); color: var(--cobalt); margin-bottom: 4px;
+}
+.ledgerEmpty h2 { font-size: 17px; font-weight: 600; color: var(--ink); }
+.ledgerEmpty p { font-size: 13px; color: var(--muted); max-width: 540px; line-height: 1.65; }
+.ledgerEmptyActions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+
+.grantPickGrid {
+  display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px;
+  border: 1px solid var(--ruleSoft); border-radius: 4px; background: var(--white);
+}
+.grantPickOpt {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--inkSub);
+  cursor: pointer; padding: 2px 6px; border-radius: 3px;
+}
+.grantPickOpt input { width: 14px; height: 14px; accent-color: var(--cobalt); }
 
 .tableShell { background: var(--white); border: 1px solid var(--rule); border-radius: 4px; overflow: auto; }
 .ledgerTable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
@@ -580,6 +691,21 @@ svg.ico { flex: none; vertical-align: middle; }
   max-width: 250px;
 }
 .projSwitcher select:focus { outline: none; }
+.projectFormGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+.projectFormGrid .fGroup { min-width: 0; margin: 0; gap: 4px; }
+.projectFormGrid :is(input, select) { min-width: 0; width: 100%; height: 35px; font-size: 13px; padding-inline: 9px; }
+.projectTemplateFields {
+  margin: 16px 0; padding: 14px; background: var(--white); border: 1px solid var(--rule); border-radius: 4px;
+}
+.projectTemplateFields h4 { font-size: 14px; margin-bottom: 10px; }
+.projectTemplateFields p { font-size: 13px; color: var(--muted); }
+#apGwSection { margin-top: 10px; }
+@media (max-width: 790px) {
+  .projectFormGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+  .projectFormGrid, #apGwSection .fGrid2 { grid-template-columns: minmax(0, 1fr); }
+}
 .projSwitcher.clerkProjSwitcher { background: var(--paper); border-color: var(--rule); color: var(--ink); }
 .projSwitcher.clerkProjSwitcher select { color: var(--ink); max-width: 190px; }
 .adminContent .projSwitcher:focus-within { outline: 2px solid var(--cobalt); outline-offset: 2px; }
